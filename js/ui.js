@@ -1,0 +1,231 @@
+// ===== SINGAPORE : UI, interactions, economy =====
+const $=id=>document.getElementById(id);
+const money=v=>'S$'+v.toFixed(2);
+let panelOpen=false, storyOpen=false;
+function uiOpen(){ return panelOpen||storyOpen||!S.started; }
+function toast(msg,kind=''){ const d=document.createElement('div'); d.className='toast '+kind; d.innerHTML=msg; $('toasts').prepend(d); setTimeout(()=>d.classList.add('out'),4200); setTimeout(()=>d.remove(),4800); }
+function fade(){ const f=$('fade'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); }
+function openPanel(title,html,cls=''){ panelOpen=true; $('panel').className='panel show '+cls; delete $('pbody').dataset.inv; $('ptitle').innerHTML=title; $('pbody').innerHTML=html; }
+function closePanel(){ panelOpen=false; $('panel').className='panel'; }
+function showStory(title,html,locked){ storyOpen=true; $('story').classList.add('show'); $('stitle').innerHTML=title; $('sbody').innerHTML=html; $('sclose').style.display=locked?'none':''; $('sok').style.display=locked?'none':''; }
+function closeStory(){ if(S.over) return; storyOpen=false; $('story').classList.remove('show'); }
+function addInv(id,n){ S.inv[id]=(S.inv[id]||0)+n; if(S.inv[id]<=0) delete S.inv[id]; }
+function has(need){ return Object.entries(need).every(([k,v])=>(S.inv[k]||0)>=v); }
+function pay(v){ if(S.money<v-1e-9){ toast('💸 Not enough cash. You need '+money(v)+'.','bad'); return false; } S.money-=v; return true; }
+function boost(h=0,e=0,m=0){ S.hunger=clamp(S.hunger+h,0,100); S.energy=clamp(S.energy+e,0,100); S.mood=clamp(S.mood+m,0,100); }
+
+// ---------- keyboard ----------
+function onKey(e){
+  const k=e.key.toLowerCase();
+  if(!S.started){ return; }
+  if(k==='escape'){ if(panelOpen) closePanel(); else if(storyOpen) closeStory(); return; }
+  if(storyOpen && (k==='enter'||k===' ')){ closeStory(); return; }
+  if(panelOpen) return;
+  if(k==='e'||k===' '||k==='enter') interact();
+  if(k==='tab'||k==='p') openPhone('status');
+  if(k==='m') openPhone('map');
+  if(k==='i') openInventory();
+  if(k>='1'&&k<='9'){ const eats=Object.keys(S.inv).filter(i=>ITEMS[i].eat); const id=eats[+k-1]; if(id) eat(id); }
+}
+function interact(){
+  const it=nearbyInteraction(); if(!it) return;
+  if(it.type==='exit') return exitHome();
+  if(it.type==='furn') return furnAction(it.f.act);
+  if(it.type==='npc'){ const n=it.n; n.say=3.5; n.line=SINGLISH[Math.floor(Math.random()*SINGLISH.length)]; boost(0,0,1); return; }
+  const b=it.b;
+  if(S.delivery && S.delivery.to===b) return completeDelivery();
+  if(b.act==='home') return enterHome();
+  if(b.act==='mrt') return openMRT(b.code);
+  if(b.act==='shop') return openShop(b);
+  if(b.act==='hawker') return openHawker(b);
+  if(b.act==='mall') return openMall(b);
+  if(b.act==='sight'||b.act==='job') return openSight(b);
+}
+
+// ---------- HUD ----------
+function bar(id,v){ const e=$(id); e.style.width=v+'%'; e.style.background=v<20?'#e5484d':v<45?'#f5a524':''; }
+function updateHUD(){
+  if(!S.started) return;
+  $('hDate').textContent=dateStr(); $('hTime').textContent=clockStr();
+  $('hWx').textContent=raining()?'⛈️ Thunderstorm':S.weather==='storm'?(S.min<S.rainStart?'🌤️ Storm later':'🌥️ After the rain'):S.weather==='cloudy'?'⛅ Cloudy · 31°C':'☀️ Sunny · 33°C';
+  $('hMoney').textContent=money(S.money); $('hEz').textContent=money(S.ez);
+  bar('bH',S.hunger); bar('bE',S.energy); bar('bM',S.mood);
+  const nd=7-(S.day%7); $('hRent').textContent= S.debt>0?`⚠️ Arrears ${money(S.debt)}`:`Rent S$${RENT+UTIL} in ${nd===7?7:nd}d`;
+  $('hPlace').textContent= S.scene==='home'?'Blk 79C Toa Payoh · #08-421':districtAt(Math.floor(S.px/T),Math.floor(S.py/T));
+  const it=nearbyInteraction(); let p='';
+  if(it){ if(it.type==='building') p=(S.delivery&&S.delivery.to===it.b)?'Deliver order to '+it.b.name:it.b.name; else if(it.type==='npc') p='Talk'; else if(it.type==='exit') p='Leave room'; else p={sleep:'Sleep',laptop:'Laptop: jobs & bank',cook:'Cook',fridge:'Fridge',eat:'Eat at table',wardrobe:'Wardrobe'}[it.f.act]; }
+  $('prompt').style.display=p&&!uiOpen()?'flex':'none'; $('promptTxt').textContent=p;
+  // hotbar
+  const eats=Object.keys(S.inv).filter(i=>ITEMS[i].eat); const hb=eats.map((id,i)=>`<div class="slot" title="${ITEMS[id].n}" onclick="eat('${id}')"><span class="k">${i+1}</span>${ITEMS[id].i}<b>${S.inv[id]}</b></div>`).join('');
+  if($('hotbar')._h!==hb){ $('hotbar').innerHTML=hb||'<div class="hint">No ready-to-eat food. Cook or buy some.</div>'; $('hotbar')._h=hb; }
+  // delivery tracker
+  const dv=$('deliv'); if(S.delivery){ const t=S.delivery.to; const dx=(t.door.x+0.5)*T-S.px, dy=(t.door.y+0.5)*T-S.py; const left=S.delivery.deadline-absMin();
+    dv.style.display='flex'; $('dArrow').style.transform=`rotate(${Math.atan2(dy,dx)}rad)`; $('dTxt').innerHTML=`<b>${S.delivery.dish}</b> → ${t.name}<br>${Math.round(Math.hypot(dx,dy)/T)} m · ${Math.max(0,Math.floor(left))} min left · ${money(S.delivery.pay)}`; }
+  else dv.style.display='none';
+}
+
+// ---------- food ----------
+function eat(id){ const it=ITEMS[id]; if(!it||!it.eat||!S.inv[id]) return; addInv(id,-1); boost(it.eat.h||0,it.eat.e||0,it.eat.m||0); advance(id.startsWith('d_')?15:5,{indoor:true}); S.stats.meals++; toast(`${it.i} Ate ${it.n}. Hunger +${it.eat.h||0}`); if(panelOpen&&$('pbody').dataset.inv) openInventory(); }
+function openInventory(){ const rows=Object.entries(S.inv).map(([id,n])=>`<div class="row"><span class="ico">${ITEMS[id].i}</span><span class="grow">${ITEMS[id].n}</span><b>×${n}</b>${ITEMS[id].eat?`<button class="btn sm" onclick="eat('${id}')">Eat</button>`:''}</div>`).join('');
+  openPanel('🎒 Bag',rows||'<p class="muted">Empty bag. Go shopping at FairPrice in Toa Payoh Hub.</p>'); $('pbody').dataset.inv=1; }
+function openHawker(b){
+  const menu=HAWKER[b.menu];
+  let h=`<p class="muted">${b.name}. Find a seat and choose your food. Eating takes about 20 minutes.</p><div class="menu">`+menu.map((m,i)=>`<button class="dish" onclick="buyHawker('${b.menu}',${i})"><span>${m[0]}</span><b>${money(m[1])}</b><small>${m[4]?'Takeaway item':'Hunger +'+m[2]}</small></button>`).join('')+'</div>';
+  h+=deliveryHTML(b)+jobHTML(b.job,b);
+  openPanel('🍜 '+b.name,h,'hawker');
+}
+function buyHawker(menu,i){ const m=HAWKER[menu][i]; if(!pay(m[1])) return; if(m[4]){ addInv(m[4],1); toast(`${ITEMS[m[4]].i} Bought ${m[0]}`); return; }
+  boost(m[2],m[2]>20?4:2,m[3]); advance(m[2]>10?20:6,{indoor:true}); S.stats.meals++; toast(`😋 ${m[0]}. Shiok! Hunger +${m[2]}`,'ok'); }
+function openShop(b){
+  const h=`<p class="muted">FairPrice supermarket. Groceries cost far less than hawker food if you cook at home.</p><div class="grocery">`+GROCERY.map((g,i)=>`<div class="row"><span class="ico">${ITEMS[Object.keys(g.give)[0]].i}</span><span class="grow">${g.n}<small>+${Object.values(g.give)[0]} ${ITEMS[Object.keys(g.give)[0]].n.toLowerCase()}</small></span><b>${money(g.p)}</b><button class="btn sm" onclick="buyGrocery(${i})">Add</button></div>`).join('')+'</div>'+jobHTML(b.job,b);
+  openPanel('🛒 FairPrice · Toa Payoh Hub',h);
+}
+function buyGrocery(i){ const g=GROCERY[i]; if(!pay(g.p)) return; for(const [k,v] of Object.entries(g.give)) addInv(k,v); toast(`🧾 ${g.n} ${money(g.p)}`); }
+function openMall(b){ const h=`<p class="muted">${b.name}. Air-conditioning makes it the most popular place to escape the heat.</p>`+MALL[b.mall].map((m,i)=>`<div class="row"><span class="grow"><b>${m.n}</b><small>${m.desc}</small></span>${m.disabled?'<span class="muted">n/a</span>':S.owned[m.id]?'<span class="tag">Owned</span>':`<b>${money(m.p)}</b><button class="btn sm" onclick="buyMall('${b.mall}',${i})">Buy</button>`}</div>`).join('')+`<div class="row"><span class="grow">Walk around in the air-con</span><button class="btn sm" onclick="advance(30,{indoor:true});boost(0,2,6);toast('❄️ Ahh, aircon. Mood +6')">30 min</button></div>`;
+  openPanel('🛍️ '+b.name,h); }
+function buyMall(mall,i){ const m=MALL[mall][i]; if(S.owned[m.id]) return; if(!pay(m.p)) return; S.owned[m.id]=1; toast('🛍️ Bought '+m.n,'ok'); openMall(buildings.find(b=>b.mall===mall)); }
+
+// ---------- home furniture ----------
+function furnAction(a){
+  if(a==='sleep') return openPanel('🛏️ Bed',`<p>It is ${clockStr()}. Energy ${Math.round(S.energy)}%.</p><button class="btn" onclick="sleep(true)">Sleep until 06:30</button> <button class="btn ghost" onclick="sleep(false)">Nap 2 hours</button><p class="muted">Sleeping before midnight gives a mood bonus. The game saves when you sleep.</p>`);
+  if(a==='cook') return openCook();
+  if(a==='fridge'||a==='eat') return openInventory();
+  if(a==='laptop') return openLaptop('jobs');
+  if(a==='wardrobe') return openPanel('👔 Wardrobe',['office','shoes','umbrella','fan'].map(k=>`<div class="row"><span class="grow">${({office:'Smart office wear',shoes:'Running shoes',umbrella:'Foldable umbrella',fan:'Standing fan'})[k]}</span>${S.owned[k]?'<span class="tag">Owned</span>':'<span class="muted">Not owned</span>'}</div>`).join('')+'<p class="muted">Buy clothes and gear at ION Orchard or Bugis Junction.</p>');
+}
+function sleep(full){
+  closePanel(); fade(); const before=S.min; let mins;
+  if(full){ mins = S.min<6.5*60 ? 6.5*60-S.min : 1440-S.min+6.5*60; } else mins=120;
+  const early = full && before>=18*60 && before<24*60;
+  S.hunger=clamp(S.hunger-mins/60*1.8,0,100);
+  advance(mins,{sleep:true});
+  boost(0,mins/60*12.5*(S.owned.fan?1.1:1),early?6:0);
+  toast(full?`🌅 Good morning! ${dateStr()}`:'😴 Power nap done.','ok'); if(full) saveGame();
+  if(full && S.weather==='storm') toast(`📡 NEA forecast: thundery showers around ${clockStr(S.rainStart)}. Bring an umbrella!`);
+}
+function openCook(){
+  const h=`<p class="muted">Single induction hob. Cooking at home costs a fraction of hawker prices.</p>`+RECIPES.map((r,i)=>{ const it=ITEMS[r.id], ok=has(r.need);
+    return `<div class="row ${ok?'':'dim'}"><span class="ico">${it.i}</span><span class="grow"><b>${it.n}</b><small>${Object.entries(r.need).map(([k,v])=>`${ITEMS[k].i}${v} ${ITEMS[k].n.split(' (')[0]} <i>(${S.inv[k]||0})</i>`).join(' · ')} · ${r.min} min · Hunger +${it.eat.h}</small></span><button class="btn sm" ${ok?'':'disabled'} onclick="cook(${i})">Cook</button></div>`; }).join('');
+  openPanel('🍳 Kitchen',h);
+}
+function cook(i){ const r=RECIPES[i]; if(!has(r.need)) return; for(const [k,v] of Object.entries(r.need)) addInv(k,-v); S.cooking=1; advance(r.min,{indoor:true}); S.cooking=0; addInv(r.id,1); boost(0,0,2); S.stats.cooked++; toast(`👩‍🍳 Cooked ${ITEMS[r.id].n}! Press the number key on your hotbar to eat it.`,'ok'); openCook(); }
+function openLaptop(tab){
+  const tabs=`<div class="tabs">${['jobs','bank','goal'].map(t=>`<button class="${t===tab?'on':''}" onclick="openLaptop('${t}')">${({jobs:'MyCareersFuture',bank:'Bank & bills',goal:'BTO goal'})[t]}</button>`).join('')}</div>`;
+  let h='';
+  if(tab==='jobs') h='<p class="muted">Job listings near you. Apply in person at the location shown.</p>'+Object.entries(JOBS).map(([id,j])=>`<div class="row"><span class="grow"><b>${j.n}</b><small>📍 ${j.at} · ${clockStr(j.start*60)} for ${j.len}h · needs ${j.exp} shifts of experience${j.req?' + office wear':''}</small></span><b>${money(j.wage)}/h</b>${S.jobs[id]?'<span class="tag">Hired</span>':''}</div>`).join('')+`<div class="row"><span class="grow"><b>Food Delivery Rider (freelance)</b><small>📍 Any hawker centre · from 10:00 to 22:00 · no experience needed</small></span><b>per trip</b></div>`;
+  if(tab==='bank') h=`<div class="kv"><span>Cash</span><b>${money(S.money)}</b><span>CPF Ordinary Account</span><b>${money(S.cpf)}</b><span>EZ-Link card</span><b>${money(S.ez)}</b><span>Weekly rent (room)</span><b>S$${RENT}</b><span>SP utilities</span><b>S$${UTIL}</b><span>Rent arrears</span><b>${money(S.debt)}</b></div>`+(S.debt>0?`<button class="btn" onclick="payDebt()">Pay arrears ${money(S.debt)}</button>`:'<p class="muted">Rent is deducted by GIRO every Monday at 08:00. If it fails 3 weeks in a row, you will be evicted.</p>')+`<p class="muted">20% of your wages goes to your CPF account. You can use CPF for an HDB flat later.</p>`;
+  if(tab==='goal'){ const tot=S.money+S.cpf, pct=clamp(tot/GOAL*100,0,100); h=`<p>Save <b>S$${GOAL.toLocaleString()}</b> (cash + CPF) for the down payment on your own 3-room BTO flat.</p><div class="prog"><div style="width:${pct}%"></div></div><p><b>${money(tot)}</b> saved (${pct.toFixed(1)}%).</p>`+(tot>=GOAL?`<button class="btn" onclick="winGame()">🎉 Book your BTO flat!</button>`:'')+`<div class="kv"><span>Days survived</span><b>${S.day}</b><span>Shifts worked</span><b>${S.exp}</b><span>Deliveries</span><b>${S.stats.deliveries}</b><span>Meals cooked</span><b>${S.stats.cooked}</b><span>Total earned</span><b>${money(S.stats.earned)}</b></div>`; }
+  openPanel('💻 Laptop',tabs+h);
+}
+function payDebt(){ if(!pay(S.debt)) return; S.debt=0; S.arrears=0; toast('✅ Arrears cleared. The landlord is happy again.','ok'); openLaptop('bank'); }
+function winGame(){ S.over=true; showStory('🏡 You got the keys!',`After ${S.day} days of hustling in Singapore you booked a 3-room BTO flat. Your journey from a 6 × 6 m rented room is complete.<br><br><button class="btn" onclick="localStorage.removeItem('sg_save');location.reload()">Play again</button>`,true); }
+
+// ---------- jobs ----------
+function jobHTML(jid,b){
+  if(!jid) return ''; const j=JOBS[jid], hired=S.jobs[jid];
+  let h=`<div class="jobcard"><div class="jt">💼 ${j.n} <b>${money(j.wage*(1+0.08*Math.floor((hired?hired.shifts:0)/10)))}/h</b></div><small>Shift ${clockStr(j.start*60)} to ${clockStr((j.start+j.len)*60)} (${j.len}h) · Arrive between ${clockStr(j.start*60-60)} and ${clockStr(j.start*60+30)}</small>`;
+  if(!hired){ const okExp=S.exp>=j.exp, okReq=!j.req||S.owned[j.req];
+    h+= okExp&&okReq?`<button class="btn" onclick="applyJob('${jid}')">Apply for this job</button>`:`<p class="bad">Requirements: ${j.exp} shifts of experience (you have ${S.exp})${j.req?' and smart office wear from ION Orchard':''}.</p>`; }
+  else { const t=S.min, ok=t>=j.start*60-60&&t<=j.start*60+30, done=hired.lastDay===S.day;
+    h+= done?'<p class="muted">You already worked today. See you tomorrow!</p>': ok?`<button class="btn" onclick="work('${jid}')">Start shift</button>`:`<p class="muted">Come back at ${clockStr(j.start*60-60)} to ${clockStr(j.start*60+30)}. Shifts done: ${hired.shifts}.</p>`; }
+  return h+'</div>';
+}
+function applyJob(jid){ S.jobs[jid]={shifts:0,lastDay:-1}; toast(`🎉 You're hired as ${JOBS[jid].n}!`,'ok'); closePanel(); }
+function work(jid){
+  const j=JOBS[jid], hj=S.jobs[jid]; if(S.energy<20){ toast('😫 You are too tired to work. Rest or eat first.','bad'); return; }
+  closePanel(); fade(); const s0={h:S.hunger,e:S.energy};
+  advance(j.len*60,{sleep:true,indoor:true}); if(S.over) return;
+  S.energy=clamp(s0.e-j.e,0,100); S.hunger=clamp(s0.h-j.h,0,100);
+  const rate=j.wage*(1+0.08*Math.floor(hj.shifts/10)); let gross=rate*j.len; let note='';
+  if(S.mood<25){ gross*=0.9; note='<br>😞 You looked unhappy and lost a 10% performance bonus.'; }
+  if(S.hunger<5){ gross*=0.9; note+='<br>🤤 You were too hungry to focus (−10%).'; }
+  const cpf=gross*0.2, net=gross-cpf; S.money+=net; S.cpf+=cpf; S.stats.earned+=gross; hj.shifts++; hj.lastDay=S.day; S.exp++;
+  const promo = hj.shifts%10===0 ? `<br>📈 <b>Promotion!</b> Your pay goes up 8% from the next shift.`:'';
+  showStory('✅ Shift complete',`${j.n} at ${j.at}<br>${j.len}h × ${money(rate)} = <b>${money(gross)}</b><br>CPF (20%): −${money(cpf)}<br>Take-home: <b>${money(net)}</b>${note}${promo}`);
+}
+// ---------- food delivery ----------
+function deliveryHTML(b){
+  if(S.min<10*60||S.min>22*60) return `<div class="jobcard"><div class="jt">🛵 Food delivery (freelance)</div><small>Orders run from 10:00 to 22:00.</small></div>`;
+  if(S.delivery) return `<div class="jobcard"><div class="jt">🛵 You are carrying ${S.delivery.dish}</div><small>Deliver it to ${S.delivery.to.name}.</small></div>`;
+  return `<div class="jobcard"><div class="jt">🛵 Food delivery (freelance) <b>S$4 to S$12 per trip</b></div><small>Pick up an order and deliver it on foot or by MRT before the deadline. Arrive early for a tip.</small><button class="btn" onclick="takeDelivery()">Take an order</button></div>`;
+}
+function takeDelivery(){
+  const here={x:S.px/T,y:S.py/T}; const cands=buildings.filter(b=>['hdb','tower','mbfc','pinnacle','hub','ngeeann','raffles','fullerton','police','gallery','chijmes','shophouse'].includes(b.kind)&&Math.hypot(b.door.x-here.x,b.door.y-here.y)>12);
+  const to=cands[Math.floor(Math.random()*cands.length)], d=Math.abs(to.door.x-here.x)+Math.abs(to.door.y-here.y);
+  const dish=['Chicken rice ×2','Laksa','Char kway teow','Nasi lemak set','Bubble tea ×3','Prata set','Fishball noodles'][Math.floor(Math.random()*7)];
+  S.delivery={to,dish,pay:Math.min(12,4+d*0.045),deadline:absMin()+d/1.1+20,start:absMin(),limit:d/1.1+20};
+  toast(`🛵 Order accepted: ${dish} → ${to.name}. Follow the arrow!`,'ok'); closePanel();
+}
+function completeDelivery(){ const dl=S.delivery; const frac=(dl.deadline-absMin())/dl.limit; const tip=frac>0.4?Math.round((1+Math.random()*2)*10)/10:0; S.money+=dl.pay+tip; S.stats.earned+=dl.pay+tip; S.stats.deliveries++; S.delivery=null;
+  if(S.stats.deliveries%4===0) S.exp++; toast(`✅ Delivered! +${money(dl.pay)}${tip?` + tip ${money(tip)}`:''}`,'ok'); boost(0,-2,2); }
+
+// ---------- sights ----------
+const ATTRACT={flyer:['Ride the Singapore Flyer (30 min)',40,30,30],mbs:['SkyPark Observation Deck',32,25,40],domes:['Flower Dome + Cloud Forest tickets',53,28,60],gardens:['OCBC Skyway walk',14,15,20]};
+function openSight(b){
+  const key=b.sight; let h='';
+  if(key){ h+=`<p class="fact">${SIGHTS[key]||''}</p>`; const seen=S.sights[key];
+    h+= seen?'<p class="muted">📸 You already took a photo here today.</p>':`<button class="btn ghost" onclick="photo('${key}')">📸 Take a photo (+mood)</button>`;
+    if(ATTRACT[key]){ const a=ATTRACT[key]; h+=` <button class="btn" onclick="attraction('${key}')">${a[0]} · ${money(a[1])}</button>`; } }
+  h+=jobHTML(b.job,b); openPanel('🏛️ '+b.name,h);
+}
+function photo(k){ S.sights[k]=1; boost(0,0,10); advance(5); toast('📸 Nice shot! Mood +10','ok'); closePanel(); }
+function attraction(k){ const a=ATTRACT[k]; if(!pay(a[1])) return; closePanel(); fade(); advance(a[3],{indoor:k!=='gardens'}); boost(0,-3,a[2]); toast(`🤩 ${a[0]}: totally worth it. Mood +${a[2]}`,'ok'); }
+
+// ---------- MRT ----------
+function mrtRoute(a,b){ const adj={}; for(const [k,l] of Object.entries(LINES)) for(let i=0;i<l.st.length-1;i++){ const x=l.st[i],y=l.st[i+1]; (adj[x]=adj[x]||[]).push([y,k]); (adj[y]=adj[y]||[]).push([x,k]); }
+  // BFS on (station,line) minimizing hops then transfers
+  const best={}; const q=[[a,null,0,0,[a]]]; let res=null;
+  while(q.length){ q.sort((p,r)=>p[2]-r[2]||p[3]-r[3]); const [s,line,h,tr,path]=q.shift(); if(s===b){ res={hops:h,transfers:tr,path}; break; }
+    const key=s+line; if(best[key]!==undefined&&best[key]<=h*10+tr) continue; best[key]=h*10+tr;
+    for(const [n,l] of adj[s]||[]) if(!path.includes(n)) q.push([n,l,h+1,tr+(line&&line!==l?1:0),[...path,n]]); }
+  return res; }
+function fareFor(r){ return Math.min(2.37,1.09+0.14*(r.hops-1)); }
+function openMRT(code){
+  const pos=c=>{ const b=buildings.find(x=>x.code===c); return [b.door.x*3.2, b.door.y*3.2]; };
+  let svg=`<svg viewBox="0 0 600 440" class="mrtmap"><rect width="600" height="440" fill="#f7f4ec"/>`;
+  Object.entries(LINES).forEach(([k,l],li)=>{ const off=(li-2.5)*2.2; svg+=`<polyline fill="none" stroke="${l.c}" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" points="${l.st.map(s=>{const p=pos(s);return (p[0]+off)+','+(p[1]+off);}).join(' ')}"/>`; });
+  for(const c of Object.keys(STATIONS)){ const p=pos(c), here=c===code; const r=here?null:mrtRoute(code,c);
+    svg+=`<g class="st ${here?'here':''}" ${here?'':`onclick="rideMRT('${code}','${c}')"`}><circle cx="${p[0]}" cy="${p[1]}" r="${here?9:7}" fill="#fff" stroke="#222" stroke-width="2.5"/><text x="${p[0]+11}" y="${p[1]-8}">${STATIONS[c].n}</text>${r?`<text class="fare" x="${p[0]+11}" y="${p[1]+5}">${money(fareFor(r))} · ${Math.round(r.hops*2.5+4+r.transfers*4)} min</text>`:'<text class="fare" x="'+(p[0]+11)+'" y="'+(p[1]+5)+'">You are here</text>'}</g>`; }
+  svg+='</svg>';
+  const legend=Object.entries(LINES).map(([k,l])=>`<span class="ln" style="background:${l.c}">${k}</span>${l.n}`).join(' ');
+  openPanel(`🚇 ${STATIONS[code].n} <small>${STATIONS[code].code}</small>`,`<div class="ezcard"><div><b>EZ-Link</b><span>${money(S.ez)}</span></div><div class="topup">Top up: ${[10,20,50].map(v=>`<button class="btn sm" onclick="topUp(${v},'${code}')">+S$${v}</button>`).join('')}</div></div>${svg}<div class="legend">${legend}</div><p class="muted">Click a station to tap in and ride. Fares are distance-based and charged to your card.</p>`,'wide');
+}
+function topUp(v,code){ if(!pay(v)) return; S.ez+=v; toast(`💳 EZ-Link topped up +S$${v}`,'ok'); openMRT(code); }
+function rideMRT(from,to){ const r=mrtRoute(from,to); const f=fareFor(r); if(S.ez<f){ toast('🚫 Insufficient value on your EZ-Link. Please top up.','bad'); return; }
+  S.ez-=f; closePanel(); fade(); const mins=Math.round(r.hops*2.5+4+r.transfers*4); advance(mins,{indoor:true});
+  const b=buildings.find(x=>x.code===to); S.px=(b.door.x+0.5)*T; S.py=(b.door.y+0.9)*T; S.dir=0; camX=S.px-VW/2/ZOOM; camY=S.py-VH/2/ZOOM; S.stats.trips++;
+  const hour=S.min/60, peak=(hour>=7.5&&hour<9.5)||(hour>=17.5&&hour<19.5); if(peak) boost(0,-3,-4);
+  toast(`🚇 Arrived at ${STATIONS[to].n} (${mins} min${r.transfers?`, ${r.transfers} transfer${r.transfers>1?'s':''}`:''}). Fare ${money(f)}${peak?' · Peak hour crush 😩':''}`,'ok'); }
+
+// ---------- phone ----------
+let mini=null;
+function buildMini(){ mini=document.createElement('canvas'); mini.width=MW*3; mini.height=MH*3; const c=mini.getContext('2d');
+  const col={0:'#9fcf7f',1:'#7c8086',2:'#d8d2c4',3:'#5fa8d3',4:'#ebe4d6',5:'#7c8086',6:'#bfc7cc',7:'#e0d3a8',8:'#e2dccf'};
+  for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){ c.fillStyle=col[ground[gi(x,y)]]; c.fillRect(x*3,y*3,3,3); }
+  for(const b of buildings){ c.fillStyle=b.kind==='mrt'?'#d42e12':b.act==='home'?'#8e44ad':b.act?'#c28b3c':'#9a9184'; c.fillRect(b.x*3,b.y*3,b.w*3,b.d*3); } }
+function openPhone(tab){
+  const tabs=`<div class="tabs">${['status','map','jobs','help'].map(t=>`<button class="${t===tab?'on':''}" onclick="openPhone('${t}')">${({status:'Status',map:'Map',jobs:'My jobs',help:'Help'})[t]}</button>`).join('')}</div>`;
+  let h='';
+  if(tab==='status') h=`<div class="kv"><span>Cash</span><b>${money(S.money)}</b><span>CPF</span><b>${money(S.cpf)}</b><span>EZ-Link</span><b>${money(S.ez)}</b><span>Hunger</span><b>${Math.round(S.hunger)}%</b><span>Energy</span><b>${Math.round(S.energy)}%</b><span>Mood</span><b>${Math.round(S.mood)}%</b><span>Experience</span><b>${S.exp} shifts</b><span>Next rent</span><b>Mon 08:00 · S$${RENT+UTIL}</b><span>BTO savings goal</span><b>${money(S.money+S.cpf)} / S$${GOAL.toLocaleString()}</b></div>`+(S.weather==='storm'?`<p class="muted">📡 NEA: thundery showers expected ${clockStr(S.rainStart)} to ${clockStr(S.rainEnd)}.</p>`:'');
+  if(tab==='map') h='<canvas id="minimap" width="540" height="396"></canvas><p class="muted">🟣 your block · 🔴 MRT · 🟠 places you can visit · ● you</p>';
+  if(tab==='jobs'){ const js=Object.entries(S.jobs); h= js.length? js.map(([id,hj])=>`<div class="row"><span class="grow"><b>${JOBS[id].n}</b><small>${JOBS[id].at} · ${clockStr(JOBS[id].start*60)} for ${JOBS[id].len}h</small></span><b>${hj.shifts} shifts</b></div>`).join('') : '<p class="muted">No job yet! Check the laptop in your room, or visit the Toa Payoh Kopitiam or FairPrice. Both are right next to your block.</p>'; h+='<p class="muted">🛵 Freelance food delivery is available at any hawker centre from 10:00 to 22:00.</p>'; }
+  if(tab==='help') h=`<div class="kv"><span>Move</span><b>WASD / arrows</b><span>Run</span><b>Shift (uses energy)</b><span>Interact / enter</span><b>E or Space</b><span>Phone</span><b>Tab / P</b><span>Map</span><b>M</b><span>Bag</span><b>I</b><span>Quick-eat</span><b>1 to 9</b></div><p class="muted">Rent is paid automatically every Monday at 08:00. Eat and sleep before 2 AM. Rush hour (07:30 to 09:30 and 17:30 to 19:30) makes the MRT tiring.</p><button class="btn ghost" onclick="if(confirm('Delete save and restart?')){localStorage.removeItem('sg_save');location.reload()}">Restart life</button>`;
+  openPanel('📱 Phone',tabs+h,tab==='map'?'wide':'');
+  if(tab==='map'){ if(!mini) buildMini(); const c=$('minimap').getContext('2d'); c.drawImage(mini,0,0); Object.values(LINES).forEach(l=>{ c.strokeStyle=l.c; c.lineWidth=2.5; c.beginPath(); l.st.forEach((s,i)=>{ const b=buildings.find(x=>x.code===s); const x=(b.door.x)*3, y=b.door.y*3; i?c.lineTo(x,y):c.moveTo(x,y); }); c.stroke(); });
+    const hx=S.scene==='home'?33:S.px/T*3, hy=S.scene==='home'?102:S.py/T*3; c.fillStyle='#111'; c.beginPath(); c.arc(hx,hy,5,0,7); c.fill(); c.fillStyle='#ffd166'; c.beginPath(); c.arc(hx,hy,3,0,7); c.fill();
+    if(S.delivery){ c.fillStyle='#ff3d71'; c.beginPath(); c.arc(S.delivery.to.door.x*3,S.delivery.to.door.y*3,5,0,7); c.fill(); }
+    c.font='bold 11px Bahnschrift, sans-serif'; c.fillStyle='#333'; [['TOA PAYOH',14,90],['ORCHARD',200,60],['CIVIC',230,130],['KAMPONG GLAM',440,120],['CHINATOWN',30,220],['CBD',220,300],['MARINA BAY',380,290],['GARDENS',500,380]].forEach(([t,x,y])=>c.fillText(t,x,y)); }
+}
+
+// ---------- save / load ----------
+function saveGame(){ if(!S.started||S.over) return; const o=Object.assign({},S); if(o.delivery) o.delivery=Object.assign({},o.delivery,{to:buildings.indexOf(o.delivery.to)}); localStorage.setItem('sg_save',JSON.stringify(o)); }
+function loadGame(){ try{ const o=JSON.parse(localStorage.getItem('sg_save')); if(!o) return false; Object.assign(S,o); if(S.delivery) S.delivery.to=buildings[S.delivery.to]; return true; }catch(e){ return false; } }
+
+// ---------- boot ----------
+buildWorld(); spawnCars(); spawnNPCs();
+const hadSave=loadGame(); if(!hadSave) newGame(); S.started=false;
+$('startBtn').textContent = hadSave?'Continue your life':'Start your life';
+$('startBtn').onclick=()=>{ $('title').classList.add('gone'); S.started=true;
+  if(!hadSave) showStory('🇸🇬 Welcome to Singapore',`You just moved into a <b>6 × 6 m rented room</b> at Blk 79C Toa Payoh, unit #08-421.<br><br>💵 You have <b>S$900</b> in cash and S$6.40 on your EZ-Link card.<br>🏠 Rent + utilities: <b>S$${RENT+UTIL} every Monday</b>, paid by GIRO. Your first payment is in 7 days.<br>💼 Find work: the <b>Kopitiam</b> and <b>FairPrice</b> are right beside your block, and food delivery runs at every hawker centre.<br>🍳 Buy groceries and cook at home, or eat at hawker centres.<br>🚇 Use the MRT to get around the city.<br><br>🎯 Goal: save <b>S$${GOAL.toLocaleString()}</b> for your own BTO flat.<br><br><small>WASD to move · E to interact · Tab for phone · M for map</small>`);
+  else toast('💾 Welcome back! '+dateStr()+' '+clockStr(),'ok'); };
+requestAnimationFrame(frame);
