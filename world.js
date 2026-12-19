@@ -38,8 +38,6 @@ function buildWorld(){
   paint(G.WATER,40,88,24,3);
   // Helix Bridge (pedestrian)
   paint(G.DECK,150,88,3,26);
-  // Esplanade promenade edge
-  paint(G.PLAZA,112,84,48,0);
   // ---------- roads (4 wide, left-hand traffic) ----------
   road(0,24,180,4);   // Orchard Rd / Lorong 1
   road(0,56,180,4);   // Bras Basah / Stamford
@@ -128,7 +126,7 @@ function buildWorld(){
   [[109,42],[133,42],[112,30],[131,30],[111,98],[110,101],[114,86],[132,86]].forEach(([x,y])=>addTree('palm',x,y));
   // rain trees along Orchard Rd & lawns
   for(let x=66;x<139;x+=5){ addTree('rain',x,22); }
-  for(let x=66;x<103;x+=4){ addTree('rain',x,29 + (x%8===2?0:0)); }
+  for(let x=66;x<103;x+=4){ addTree('rain',x,29); }
   for(let i=0;i<70;i++){ const x=Math.floor(rnd()*MW), y=Math.floor(rnd()*MH); const k=gi(x,y); if(ground[k]===G.GRASS && freeAround(x,y)) addTree(rnd()<0.25?'palm':'rain',x,y); }
   // HDB estate trees
   [[23,10],[23,21],[45,12],[57,13],[1,13],[22,39],[58,42],[42,43],[1,45],[20,46]].forEach(([x,y])=>{ if(freeAround(x,y)) addTree('rain',x,y); });
