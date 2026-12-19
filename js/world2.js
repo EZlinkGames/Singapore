@@ -85,6 +85,7 @@ function buildExpansion(){
 
 // extra people and palms once the whole game has loaded
 document.addEventListener('DOMContentLoaded',()=>{ try{
+  const lps=buildings.find(b=>b.kind==='laupasat'); if(lps) lps.job='satay';
   Object.assign(ATTRACT,{cablecar:['Cable car ride to Sentosa and back',35,25,30],jewel:['Canopy Park at Jewel',8,15,40],stadium:['Concert at the National Stadium',88,45,180],
     beach:['Swim at Siloso Beach (1 h)',0,20,60],bike:['Cycle along East Coast Park (1 h)',10,18,60],rws:['S.E.A. Aquarium ticket',44,30,90]});
   for(let x=186;x<298;x+=6) addTree('palm',x,158); for(let x=20;x<168;x+=7) addTree('palm',x,191);

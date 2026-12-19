@@ -28,6 +28,8 @@ Object.assign(JOBS,{
   resort:{n:'Resort Attendant',at:'Resorts World Sentosa',wage:13.50,start:8,len:7,exp:4,e:34,h:28},
   airport:{n:'Airport Ground Crew',at:'Changi Airport T3',wage:14.20,start:6,len:8,exp:5,e:40,h:34},
   plq:{n:'Junior Data Analyst',at:'Paya Lebar Quarter',wage:26.00,start:9,len:8,exp:20,e:30,h:30,req:'office'},
+  // evening side job: Boon Tat Street next to Lau Pa Sat closes to traffic each night for the satay stalls
+  satay:{n:'Satay Street Night Helper (evening shift)',at:'Lau Pa Sat',wage:12.50,start:18,len:4,exp:0,e:22,h:18},
 });
 Object.assign(SIGHTS,{
   veera:'Built in the 1850s by Bengali labourers and dedicated to the goddess Kali. It is the heart of Little India.',
