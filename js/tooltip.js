@@ -16,6 +16,11 @@
     tower:['Office tower','Raffles Place financial district.'], laupasat:['Hawker centre','Victorian cast-iron market (1894).'],
     mbfc:['Office complex','Banks and offices.'], merlion:['Statue','Singapore\'s national icon.'], artscience:['Museum','Art, science and technology.'],
     mbs:['Integrated resort','Hotel, casino, mall and SkyPark.'], domes:['Conservatories','Cooled glass greenhouses.'], gardenhq:['Visitor centre','Gardens by the Bay.'],
+    seven:['7-Eleven','Convenience store, open 24 hours.'],
+    hawkerc:['Hawker centre','Cheap local food from many stalls.'], vivo:['Shopping mall','Singapore\'s biggest mall, by the harbour.'], cablecar:['Cable car station','Ride over the water to Sentosa.'],
+    barrage:['Dam & park','Fly a kite on the green roof.'], rws:['Integrated resort','Hotels, casino and aquarium.'], fort:['Historic fort','Coastal defence from the 1880s.'],
+    beachbar:['Beach kiosk','Food and drinks by the sea.'], lifeguard:['Beach','Swim and relax.'], mustafa:['Department store','Open 24 hours, sells almost everything.'],
+    stadium:['Stadium','Concerts and football.'], civicmod:['Public building','Shops, offices and community services.'], jewel:['Airport mall','Glass dome with an indoor waterfall.'], terminal:['Airport terminal','Flights to everywhere.'], carshop:['Car showroom','Buy a car, or rent one by the hour.'],
   };
   const tip=document.createElement('div'); tip.id='bldTip';
   const css=document.createElement('style');
@@ -35,7 +40,8 @@
     const acts=[];
     if(b.act==='home') acts.push('🏠 <b>Your room</b> (#08-421). Sleep, cook and use your laptop here.');
     if(b.act==='mrt'){ const lines=Object.entries(LINES).filter(([c,l])=>l.st.includes(b.code)).map(([c,l])=>`<span class="ln" style="background:${l.c}">${c}</span>`).join(''); acts.push(`🚇 ${STATIONS[b.code].code} ${lines}`); }
-    if(b.act==='shop') acts.push('🛒 FairPrice groceries for cooking');
+    if(b.act==='shop') acts.push('🏪 7-Eleven: snacks, ready meals and groceries');
+    if(b.act==='carshop') acts.push('🚗 Buy a car, or rent one from '+money(32));
     if(b.act==='hawker') acts.push('🍜 Hawker food from '+money(Math.min(...HAWKER[b.menu].map(m=>m[1])))+' · 🛵 food delivery orders');
     if(b.act==='mall') acts.push('🛍️ '+MALL[b.mall].filter(m=>!m.disabled).map(m=>m.n.split(' (')[0]).join(', '));
     if(b.sight && SIGHTS[b.sight]) acts.push('📸 Photo spot (+mood)');

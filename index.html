@@ -83,7 +83,7 @@ canvas#game{display:block;image-rendering:auto}
 .ezcard b{font-family:Bahnschrift,sans-serif;letter-spacing:.05em;display:block;font-size:12px}.ezcard span{font:700 22px Bahnschrift,sans-serif}
 .topup{display:flex;gap:6px;align-items:center;font-size:13px}
 .mrtmap{width:100%;height:auto;border:2px solid var(--ink);border-radius:10px;display:block}
-.panel.mrt .sheet{width:min(1040px,97vw);max-height:94vh}
+.panel.mrt .sheet{width:min(1240px,97vw);max-height:95vh}
 .mrtmap text.nm{font:700 17px Bahnschrift,sans-serif;fill:#222}.mrtmap text.fare{font:400 13px Bahnschrift,sans-serif;fill:#555}
 .mrtmap .st{cursor:pointer}.mrtmap .st:hover circle{fill:#ffd166}.mrtmap .st:hover text.nm{fill:#c8102e}.mrtmap .st.here circle{fill:#c8102e}
 .legend{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px;margin-top:8px}
@@ -107,6 +107,10 @@ canvas#game{display:block;image-rendering:auto}
 #fade.go{animation:fd .7s ease}
 @keyframes fd{0%{opacity:0}35%{opacity:.85}100%{opacity:0}}
 @media print{.hud,#toasts{display:none}}
+h3.sec{margin:14px 0 2px;font:700 13px Bahnschrift,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--teal)}
+.pausebtns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}.pausebtns .btn{margin:0;padding:12px}
+.panel.pause .sheet{width:min(460px,94vw)}
+#hCar{display:none;margin-top:6px;font-size:12px;font-weight:700;color:#2d4f7c}
 </style>
 </head>
 <body>
@@ -155,10 +159,17 @@ function fallbackStart(){ if(typeof startGame==='function') return; var t=docume
 </script>
 <script src="js/data.js"></script>
 <script src="js/world.js"></script>
+<script src="js/world2data.js"></script>
+<script src="js/world2.js"></script>
 <script src="js/art1.js"></script>
 <script src="js/art2.js"></script>
+<script src="js/art3.js"></script>
 <script src="js/game.js"></script>
 <script src="js/ui.js"></script>
+<script src="js/seven.js"></script>
+<script src="js/homes.js"></script>
+<script src="js/cars.js"></script>
+<script src="js/shops2.js"></script>
 <script src="js/gamepad.js"></script>
 <script src="js/tooltip.js"></script>
 </body>

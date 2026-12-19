@@ -1,5 +1,5 @@
 // ===== SINGAPORE : world map, buildings, collision =====
-const T = 32, MW = 180, MH = 132;
+const T = 32, MW = 300, MH = 200;
 const G = {GRASS:0,ROAD:1,WALK:2,WATER:3,PLAZA:4,BRIDGE:5,DECK:6,PATH:7,COURT:8};
 const ground = new Uint8Array(MW*MH);
 const solid = new Uint8Array(MW*MH);
@@ -39,10 +39,10 @@ function buildWorld(){
   // Helix Bridge (pedestrian)
   paint(G.DECK,150,88,3,26);
   // ---------- roads (4 wide, left-hand traffic) ----------
-  road(0,24,180,4);   // Orchard Rd / Lorong 1
-  road(0,56,180,4);   // Bras Basah / Stamford
-  road(0,84,180,4);   // Esplanade Dr / Fort Canning
-  road(0,124,180,4);  // Shenton / Marina Blvd
+  road(0,24,300,4);   // Orchard Rd / Lorong 1 / Serangoon / Tampines Ave
+  road(0,56,300,4);   // Bras Basah / Stamford / Sims Ave
+  road(0,84,300,4);   // Esplanade Dr / Nicoll Hwy / Airport Blvd
+  road(0,124,300,4);  // Shenton / Marina Blvd / East Coast Rd
   road(24,0,4,56);    // Toa Payoh Lor 6
   road(60,0,4,132);   // Bukit Pasoh / Cantonment / Penang Rd
   road(104,0,4,124);  // Victoria St / Anson (bridge over river)
@@ -117,6 +117,7 @@ function buildWorld(){
   station('GBB',170,128);
   B('gardenhq','Gardens by the Bay · Visitor Centre',168,117,10,5,3,{act:'job',job:'garden',sight:'gardens'});
 
+  if(typeof buildExpansion==='function') buildExpansion();
   // ---------- solids ----------
   for(const b of buildings) for(let j=b.y;j<b.y+b.d;j++) for(let i=b.x;i<b.x+b.w;i++) if(i>=0&&i<MW&&j<MH) solid[gi(i,j)]=1;
   for(let k=0;k<MW*MH;k++) if(ground[k]===G.WATER) solid[k]=1;
