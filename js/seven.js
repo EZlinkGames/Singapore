@@ -35,9 +35,9 @@
   // ---------- 7-Eleven logo + store art ----------
   window.sevenLogo=function(ctx,x,y,w,h){
     R(ctx,'rgba(0,0,0,.25)',x+2,y+2,w,h); R(ctx,'#fff',x,y,w,h);
-    R(ctx,'#f58220',x+3,y+3,5,h-6); R(ctx,'#008163',x+8,y+3,5,h-6); R(ctx,'#ee2526',x+13,y+3,5,h-6);
-    label(ctx,'7',x+28,y+h/2+1,h*0.95,'#f58220','Bahnschrift, sans-serif','900');
-    label(ctx,'ELEVEn',x+28+(w-28)/2+4,y+h/2+1,Math.min(h*0.5,(w-34)/3.4),'#008163','Bahnschrift, sans-serif','900');
+    R(ctx,'#f58220',x+3,y+3,4,h-6); R(ctx,'#008163',x+7,y+3,4,h-6); R(ctx,'#ee2526',x+11,y+3,4,h-6);
+    const tw=w-20; ctx.font=`900 ${h*0.62}px Bahnschrift, "Segoe UI", sans-serif`; const fs=Math.min(h*0.62, h*0.62*tw/Math.max(1,ctx.measureText('7-Eleven').width));
+    label(ctx,'7-Eleven',x+17+tw/2,y+h/2+1,fs,'#008163','Bahnschrift, "Segoe UI", sans-serif','900');
   };
   ART.seven=(ctx,b,X,base,W,H)=>{ const top=base-H;
     R(ctx,'#cfcfc8',X-3,top-8,W+6,10);

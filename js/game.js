@@ -1,7 +1,7 @@
 // ===== SINGAPORE : core engine (state, time, player, traffic, rendering) =====
 const cv = document.getElementById('game'), ctx = cv.getContext('2d');
 let VW=0, VH=0, DPR=1, ZOOM=2;
-function resize(){ DPR=Math.min(1.5,window.devicePixelRatio||1); VW=innerWidth; VH=innerHeight; cv.width=VW*DPR; cv.height=VH*DPR; cv.style.width=VW+'px'; cv.style.height=VH+'px'; ZOOM=Math.max(1.4,Math.min(2.6,VH/(T*15))); }
+function resize(){ DPR=Math.min(1.25,window.devicePixelRatio||1); VW=innerWidth; VH=innerHeight; cv.width=VW*DPR; cv.height=VH*DPR; cv.style.width=VW+'px'; cv.style.height=VH+'px'; ZOOM=Math.max(1.4,Math.min(2.6,VH/(T*15))); }
 addEventListener('resize',resize); resize();
 
 const S = {}; // game state
@@ -113,11 +113,12 @@ function spawnCars(){
 }
 function updateCars(dt){
   const inCity=S.scene==='city';
+  if(!roads[0]._cars){ for(const r of roads) r._cars=[]; for(const c of cars) c.r._cars.push(c); } // per-road lists: only compare cars on the same road
   for(const c of cars){ const r=c.r; let stop=false; const look=c.hw+c.hh+26;
     const overlapping = inCity && carOverlaps(c,c.x,c.y,S.px,S.py); // touching you already: drive off rather than wait forever
     const ax=r.horiz?c.x+c.fwd*(look*0.8):c.x, ay=r.horiz?c.y:c.y+c.fwd*(look*0.8);
     if(inCity && !overlapping && Math.abs(S.px-ax)<(r.horiz?look*0.7:16) && Math.abs(S.py-4-ay)<(r.horiz?16:look*0.7)) stop=true;
-    if(!stop) for(const o of cars){ if(o===c||o.r!==r||o.lane!==c.lane) continue; const d=r.horiz?(o.x-c.x)*c.fwd:(o.y-c.y)*c.fwd; if(d>0&&d<(c.hw+c.hh)*1.1+o.hw+o.hh+8){stop=true;break;} }
+    if(!stop) for(const o of r._cars){ if(o===c||o.lane!==c.lane) continue; const d=r.horiz?(o.x-c.x)*c.fwd:(o.y-c.y)*c.fwd; if(d>0&&d<(c.hw+c.hh)*1.1+o.hw+o.hh+8){stop=true;break;} }
     c.v = stop? Math.max(0,c.v-dt*300) : Math.min(c.sp,c.v+dt*80);
     let nx=c.x, ny=c.y; if(r.horiz) nx+=c.fwd*c.v*dt; else ny+=c.fwd*c.v*dt;
     if(inCity && !overlapping && carOverlaps(c,nx,ny,S.px,S.py)){ c.v=0; continue; } // never drive into you
@@ -148,7 +149,7 @@ function spawnNPCs(){ let tries=0; while(npcs.length<110 && tries<6000){ tries++
 function updateNPCs(dt){
   for(const n of npcs){ n.t-=dt; if(n.say>0) n.say-=dt;
     if(n.t<=0){ n.t=1+Math.random()*4; const d=Math.floor(Math.random()*6); n.dx=[1,-1,0,0,0,0][d]; n.dy=[0,0,1,-1,0,0][d]; }
-    if(Math.abs(n.x-S.px)>VW && Math.abs(n.y-S.py)>VH) continue;
+    if(Math.abs(n.x-S.px)>VW*1.2 || Math.abs(n.y-S.py)>VH*1.2) continue; // only animate people near you
     if(n.say>0) continue;
     const sp=38, nx=n.x+n.dx*sp*dt, ny=n.y+n.dy*sp*dt; const g=groundAt(nx,ny);
     if(!isSolidPx(nx-6,ny)&&!isSolidPx(nx+6,ny)&&!isSolidPx(nx,ny-6) && g!==G.ROAD && g!==G.BRIDGE && g!==-1 && Math.hypot(nx-S.px,ny-S.py)>14){ n.x=nx; n.y=ny; n.anim+=dt*8; } else n.t=0;
@@ -236,7 +237,7 @@ function renderCity(now){
       shadowFor(ctx,X,base,W,H);
       const behind = S.px>X-8 && S.px<X+W+8 && S.py<base && S.py>base-H*(VF[b.kind]||1.1)-T*1.5;
       ctx.globalAlpha = behind?0.45:1;
-      try{ (ART[b.kind]||ART.hdb)(ctx,b,X,base,W,H); }catch(e){ ctx.restore && ctx.setTransform(DPR*ZOOM,0,0,DPR*ZOOM,-Math.round(camX*DPR*ZOOM),-Math.round(camY*DPR*ZOOM)); }
+      try{ if(window.drawBuildingArt) drawBuildingArt(b,X,base,W,H); else (ART[b.kind]||ART.hdb)(ctx,b,X,base,W,H); }catch(e){ ctx.restore && ctx.setTransform(DPR*ZOOM,0,0,DPR*ZOOM,-Math.round(camX*DPR*ZOOM),-Math.round(camY*DPR*ZOOM)); }
       ctx.globalAlpha=1;
       if(b.act){ const dx=(b.door.x+0.5)*T, dy=b.door.y*T; R(ctx,'rgba(255,255,255,.55)',dx-9,dy+2,18,3); }
     }

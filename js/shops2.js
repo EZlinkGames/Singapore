@@ -104,7 +104,7 @@
   window.openStore=safe(function(sk,tab){ const s=STORES[sk]; if(!s) return; const cats=Object.keys(s.cats); tab=tab&&s.cats[tab]?tab:cats[0];
     const tabs=`<div class="tabs">${cats.map(c=>`<button class="${c===tab?'on':''}" onclick="openStore('${sk}','${c}')">${c}</button>`).join('')}</div>`;
     const bonus=ownedMood()||ownedSleep()||ownedWage()?`<p class="muted">Your stuff gives you: ${ownedMood()?`+${ownedMood()} mood every morning · `:''}${ownedSleep()?`+${Math.round(ownedSleep()*100)}% sleep energy · `:''}${ownedWage()?`+${Math.round(ownedWage()*100)}% pay`:''}</p>`:'';
-    openPanel('🛍️ '+s.title,`<p class="muted">${s.blurb}</p>${tabs}`+s.cats[tab].map((i,idx)=>itemRow(sk,tab,i,idx)).join('')+bonus+`<div class="row"><span class="grow">Walk around in the air-con</span><button class="btn sm ghost" onclick="advance(30,{indoor:true});boost(0,2,6);toast('❄️ Ahh, aircon. Mood +6')">30 min</button></div>`,'wide');
+    openPanel('🛍️ '+s.title,`<p class="muted">${s.blurb}</p>${tabs}`+s.cats[tab].map((i,idx)=>itemRow(sk,tab,i,idx)).join('')+bonus+`<div class="row"><span class="grow">Walk around in the air-con</span><button class="btn sm ghost" onclick="airconWalk()">30 min</button></div>`,'wide');
     $('panel').dataset.store=sk; $('panel').dataset.cat=tab; });
   window.buyStore=safe(function(sk,cat,idx){ const i=STORES[sk].cats[cat][idx]; if(!i) return;
     if(i.own&&S.owned[i.id]) return;
