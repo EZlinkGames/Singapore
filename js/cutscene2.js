@@ -15,13 +15,13 @@
       for(let i=0;i<3;i++){ const a=performance.now()/90+i*2.1; R(ctx,'#555',VW*(0.25+i*0.25)-1,0,2,VH*0.06); ctx.fillStyle='rgba(60,60,60,.5)'; ctx.fillRect(VW*(0.25+i*0.25)-30*Math.abs(Math.cos(a)),VH*0.06,60*Math.abs(Math.cos(a)),5); }
       csPerson(cx,VH*0.82,s,0,0,false);
       R(ctx,'#f5f5f5',0,VH*0.66,VW,VH*0.34); R(ctx,'#e0e0e0',0,VH*0.66,VW,8); for(let i=0;i<14;i++) R(ctx,'rgba(180,180,190,.25)',(i*173)%VW,VH*0.7+(i*37)%(VH*0.25),120,2);
-      const bites=[1.0,1.7,2.4].filter(b=>t>b).length, sc=[1,0.72,0.45,0.12][bites];
+      const BITES=[0.9,1.5,2.1,2.7], bites=BITES.filter(b=>t>b).length, sc=[1,0.7,0.45,0.2,0][bites];
       ctx.fillStyle='rgba(0,0,0,.12)'; ctx.beginPath(); ctx.ellipse(cx,VH*0.79,VH*0.2,VH*0.05,0,0,7); ctx.fill(); ctx.fillStyle='#fff'; ctx.beginPath(); ctx.ellipse(cx,VH*0.77,VH*0.19,VH*0.055,0,0,7); ctx.fill(); ctx.strokeStyle='#5aa9e6'; ctx.lineWidth=4; ctx.stroke();
-      csEmoji(em,cx,VH*0.72,VH*0.16*sc,Math.sin(t*3)*0.05);
-      if(t>0.7&&t<2.7){ const k=(t*2.8)%1, up=k<0.5?k*2:2-k*2; ctx.strokeStyle='#8d6e63'; ctx.lineWidth=5; ctx.lineCap='round'; ctx.beginPath(); ctx.moveTo(cx+VH*0.12,VH*0.5); ctx.lineTo(cx+VH*0.03,VH*0.72-up*VH*0.16); ctx.moveTo(cx+VH*0.14,VH*0.52); ctx.lineTo(cx+VH*0.05,VH*0.73-up*VH*0.16); ctx.stroke(); }
-      [1.0,1.7,2.4].forEach((b,i)=>{ csOnce(d,'n'+i,t>b,()=>SFX.nom()); if(t>b&&t<b+0.6) csBig(['nom!','nom nom!','mmm!'][i],cx+(i-1)*VW*0.18,VH*0.4-(t-b)*60,30,'#fff',(i-1)*0.15); });
-      if(t>0.2&&t<0.95) csBubble(cx,VH*0.47,'Itadakimasu… I mean, makan time! '+em,20,c01((t-0.2)*4));
-      if(t>2.9){ csOnce(d,'sp',true,()=>SFX.jingle()); csSparkles(cx,VH*0.42,VH*0.2,t,10); csBig('Shiok!',cx,VH*0.36,VH*0.1,'#ffd166',Math.sin(t*4)*0.05); csBig(name+(hunger?'  ·  Hunger +'+hunger:''),cx,VH*0.9,22,'#fff'); }
+      if(sc>0) csEmoji(em,cx,VH*0.72+(1-sc)*VH*0.04,VH*0.16*sc,Math.sin(t*3)*0.05);
+      else for(let i=0;i<4;i++){ ctx.fillStyle='rgba(200,170,120,.7)'; ctx.beginPath(); ctx.arc(cx+(i-1.5)*VH*0.04,VH*0.765+(i%2)*4,3,0,7); ctx.fill(); } // empty plate, a few crumbs
+      if(t>0.6&&t<2.85){ const k=(t*3.3)%1, up=k<0.5?k*2:2-k*2; ctx.strokeStyle='#8d6e63'; ctx.lineWidth=5; ctx.lineCap='round'; ctx.beginPath(); ctx.moveTo(cx+VH*0.12,VH*0.5); ctx.lineTo(cx+VH*0.03,VH*0.72-up*VH*0.16); ctx.moveTo(cx+VH*0.14,VH*0.52); ctx.lineTo(cx+VH*0.05,VH*0.73-up*VH*0.16); ctx.stroke(); }
+      BITES.forEach((b,i)=>{ csOnce(d,'n'+i,t>b,()=>SFX.nom()); if(t>b&&t<b+0.55) csBig(['nom!','nom nom!','mmm!','*gulp*'][i],cx+[-1,0,1,0][i]*VW*0.18,VH*0.4-(t-b)*60,30,'#fff',[-1,0,1,0][i]*0.15); });
+      if(t>2.95){ csOnce(d,'sp',true,()=>SFX.jingle()); csSparkles(cx,VH*0.42,VH*0.2,t,10); csBig('All finished! Shiok!',cx,VH*0.36,Math.min(VH*0.09,VW/14),'#ffd166',Math.sin(t*4)*0.05); csBig(name+(hunger?'  ·  Hunger +'+hunger:''),cx,VH*0.9,22,'#fff'); }
     });
   };
   const _bh=window.buyHawker; window.buyHawker=safe(function(menu,i){ const m=HAWKER[menu][i], before=S.money; _bh(menu,i); if(S.money<before && !m[4]) playEat(m[0],m[2]); });

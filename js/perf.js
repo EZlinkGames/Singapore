@@ -3,14 +3,14 @@
 // It is redrawn only when the lighting changes (day/night, lit windows) or the zoom changes.
 // Animated buildings (Singapore Flyer, Merlion, clocks, light shows...) are still drawn live.
 (function(){
-  const LIVE=new Set(['flyer','ion','merlion','kopitiam','laupasat','cablecar','barrage','jewel','stadium','mustafa','mbs','terminal']);
-  const TALL={ion:3.3,bugisj:3.4,hub:2.1,cathedral:2.4,chijmes:2.1,ngeeann:2.1,clarke:2.4,kopitiam:2,mrt:1.9,mosque:1.8,gardenhq:1.9,carshop:2.1,domes:2.1,esplanade:1.5,raffles:1.7,shophouse:1.5,dragon:1.6,hawkerc:1.6,lifeguard:1.3};
+  const LIVE=new Set(['flyer','ion','merlion','kopitiam','laupasat','cablecar','barrage','jewel','stadium','mustafa','terminal']);
+  const TALL={mbs:1.12,ion:3.3,bugisj:3.4,hub:2.1,cathedral:2.4,chijmes:2.1,ngeeann:2.1,clarke:2.4,kopitiam:2,mrt:1.9,mosque:1.8,gardenhq:1.9,carshop:2.1,domes:2.1,esplanade:1.5,raffles:1.7,shophouse:1.5,dragon:1.6,hawkerc:1.6,lifeguard:1.3};
   const cache=new Map(); let budget=0;
   function nightKey(){ return (NIGHT>0.25?'n'+Math.floor(TIME/90):'d')+(NIGHT>0.3?'1':'0')+(NIGHT>0.5?'1':'0'); }
   window.drawBuildingArt=function(b,X,base,W,H){
     const fn=ART[b.kind]||ART.hdb;
     if(LIVE.has(b.kind)) return fn(ctx,b,X,base,W,H);
-    const top=base-H*(TALL[b.kind]||1.25)-T*3.6, left=X-100, w=W+200, h=base+50-top;
+    const top=base-H*(TALL[b.kind]||1.25)-T*3.6, left=X-(b.kind==='mbs'?140:100), w=W+(b.kind==='mbs'?380:200), h=base+50-top;
     let sc=Math.min(DPR*ZOOM,3); if(w*h*sc*sc>4.5e6) sc=Math.sqrt(4.5e6/(w*h));
     const key=nightKey()+'|'+sc.toFixed(2)+'|'+(b.name||'');
     let c=cache.get(b);
@@ -23,6 +23,7 @@
       Object.assign(c,{key,left,top,w,h}); budget--;
     }
     ctx.drawImage(c.cv,c.left,c.top,c.w,c.h);
+    const fx=ART[b.kind+'Fx']; if(fx) try{ fx(ctx,b,X,base,W,H); }catch(e){}
   };
   // allow up to 8 building redraws per frame so night/day changes never cause a big stutter
   (function tick(){ budget=8; requestAnimationFrame(tick); })();
