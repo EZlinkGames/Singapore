@@ -141,14 +141,19 @@
   function display(top,big,col){ const dx=VW*0.2, dw=VW*0.6, dy=VH*0.05, dh=VH*0.1; ctx.fillStyle='#111'; csRR(dx,dy,dw,dh,10); ctx.fill(); ctx.strokeStyle='#555'; ctx.lineWidth=3; ctx.stroke();
     ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillStyle=col; ctx.font=`700 ${Math.round(dh*0.24)}px Consolas,monospace`; ctx.fillText(top,VW/2,dy+dh*0.3);
     ctx.font=`700 ${Math.round(Math.min(dh*0.4,dw/Math.max(8,big.length)*1.6))}px Consolas,monospace`; ctx.fillText(big.toUpperCase(),VW/2,dy+dh*0.68); }
-  // the route line with a dot for every station of this leg
-  function routeBar(stops,line,pos){ const y=VH*0.235, x0=VW*0.14, x1=VW*0.86, n=stops.length, X=i=>x0+(x1-x0)*(n>1?i/(n-1):0.5), tx=X(0)+(X(n-1)-X(0))*(n>1?pos/(n-1):0);
-    ctx.lineCap='round'; ctx.strokeStyle='#b0bec5'; ctx.lineWidth=8; ctx.beginPath(); ctx.moveTo(X(0),y); ctx.lineTo(X(n-1),y); ctx.stroke();
-    ctx.strokeStyle=line.c; ctx.beginPath(); ctx.moveTo(X(0),y); ctx.lineTo(tx,y); ctx.stroke();
+  // the whole line, with a dot for every station on it; your part of the trip is highlighted
+  function routeBar(stops,line,code,pos){ let all=(LINES[code]&&LINES[code].st.slice())||stops.slice();
+    let a=all.indexOf(stops[0]), b=all.indexOf(stops[stops.length-1]); if(a<0||b<0){ all=stops.slice(); a=0; b=all.length-1; }
+    if(a>b){ all.reverse(); a=all.length-1-a; b=all.length-1-b; } // always travel left → right
+    const y=VH*0.235, x0=VW*0.1, x1=VW*0.9, n=all.length, X=i=>x0+(x1-x0)*(n>1?i/(n-1):0.5), cur=a+pos, tx=X(0)+(X(n-1)-X(0))*(n>1?cur/(n-1):0);
+    ctx.lineCap='round'; ctx.strokeStyle=shade(line.c,0.55); ctx.lineWidth=8; ctx.beginPath(); ctx.moveTo(X(0),y); ctx.lineTo(X(n-1),y); ctx.stroke();     // full line (pale)
+    ctx.strokeStyle='#b0bec5'; ctx.beginPath(); ctx.moveTo(X(a),y); ctx.lineTo(X(b),y); ctx.stroke();                                                   // your trip
+    ctx.strokeStyle=line.c; ctx.beginPath(); ctx.moveTo(X(a),y); ctx.lineTo(tx,y); ctx.stroke();                                                        // done so far
     const fs=Math.max(10,Math.min(15,(x1-x0)/Math.max(1,n-1)/7.5));
-    stops.forEach((s,i)=>{ const x=X(i), passed=pos>=i-0.02, end=i===0||i===n-1, r=end?11:7.5; ctx.fillStyle=passed?line.c:'#fff'; ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.fill(); ctx.strokeStyle='#222'; ctx.lineWidth=end?3:2.5; ctx.stroke();
-      const nxt=Math.ceil(pos-0.02)===i&&!passed; ctx.font=`${end||nxt?800:600} ${fs}px Bahnschrift,sans-serif`; ctx.fillStyle=nxt?line.c:passed&&!end?'#8a949a':'#222'; ctx.textAlign='center'; ctx.textBaseline='middle';
-      ctx.fillText(STATIONS[s].n,x,y+(i%2&&!end&&n>4?-24:26)); });
+    all.forEach((s,i)=>{ const x=X(i), onTrip=i>=a&&i<=b, passed=onTrip&&cur>=i-0.02, end=i===a||i===b, r=end?11:onTrip?7.5:6;
+      ctx.fillStyle=passed?line.c:'#fff'; ctx.globalAlpha=onTrip?1:0.75; ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.fill(); ctx.strokeStyle=onTrip?'#222':'#8a949a'; ctx.lineWidth=end?3:2.5; ctx.stroke();
+      const nxt=onTrip&&!passed&&Math.ceil(cur-0.02)===i; ctx.font=`${end||nxt?800:600} ${fs}px Bahnschrift,sans-serif`; ctx.fillStyle=nxt?line.c:!onTrip?'#9aa3a8':passed&&!end?'#8a949a':'#222';
+      ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(STATIONS[s].n,x,y+(i%2&&n>4?-24:26)); ctx.globalAlpha=1; });
     csEmoji('🚆',tx,y-2,26); }
   function rideLeg(leg,isLast,nextLeg,mins,chain){ const line=LN(leg.line), stops=leg.stops, n=stops.length, dest=stops[n-1], perStop=0.9, RIDE=0.5+perStop*(n-1);
     playScene('mrt',RIDE+(isLast?1.8:1.5),(t,d)=>{ if(!d.k){ d.k=1; d.onSkip=()=>chain.skip=1; }
@@ -157,7 +162,7 @@
       const next=stops[Math.min(n-1,Math.floor(pos+0.02)+1)];
       if(!arrived) display(Math.floor(pos)<n-2?'NEXT STOP':'NEXT STOP · ALIGHT HERE',STATIONS[next].n,'#ff9b2a');
       else display(isLast?'▶ NOW ARRIVING ◀':'▶ NOW ARRIVING · CHANGE HERE ◀',STATIONS[dest].n,'#3ddc84');
-      routeBar(stops,line,arrived?n-1:pos);
+      routeBar(stops,line,leg.line,arrived?n-1:pos);
       ctx.font='700 13px Bahnschrift,sans-serif'; ctx.fillStyle='#fff'; const lb=line.n+' ('+leg.line+')', lw=ctx.measureText(lb).width+20; ctx.fillStyle=line.c; csRR(VW*0.14,VH*0.165,lw,22,11); ctx.fill(); ctx.fillStyle='#fff'; ctx.textAlign='left'; ctx.fillText(lb,VW*0.14+10,VH*0.165+11);
       csOnce(d,'c1',t>0.1,()=>SFX.chime()); csOnce(d,'c2',arrived,()=>SFX.chime());
       for(let i=1;i<n-1;i++) csOnce(d,'s'+i,pos>=i,()=>SFX.beep(520));
