@@ -111,3 +111,86 @@
     .album figcaption{font:700 14px "Segoe Print","Comic Sans MS",cursive;text-align:center;margin-top:6px}.album small{display:block;font:11px Corbel,sans-serif;color:#7b7266}`; document.head.appendChild(css);
   if(window.openPause){ const _op=window.openPause; window.openPause=function(){ _op(); const b=$('pbody'); if(b) b.insertAdjacentHTML('beforeend',`<button class="btn ghost" onclick="csToggle();openPause()">🎬 Cutscenes: ${csEnabled()?'On':'Off'}</button>`); }; }
 })();
+
+// ===== MRT ride: every station on the route line, plus a transfer cutscene =====
+(function(){
+  const ease=csEase, c01=v=>v<0?0:v>1?1:v;
+  // full route as legs: [{line:'NS', stops:['TPY','ORC','DBG']}, {line:'NE', stops:['DBG','CNT']}]
+  window.mrtLegs=function(a,b){ const adj={}; for(const [k,l] of Object.entries(LINES)) for(let i=0;i<l.st.length-1;i++){ const x=l.st[i],y=l.st[i+1]; (adj[x]=adj[x]||[]).push([y,k]); (adj[y]=adj[y]||[]).push([x,k]); }
+    const dist={}, prev={}, q=[[0,a,'']]; let end=null, it=0;
+    while(q.length&&it++<6000){ let bi=0; for(let i=1;i<q.length;i++) if(q[i][0]<q[bi][0]) bi=i; const [c,s,l]=q.splice(bi,1)[0], key=s+'|'+l;
+      if(dist[key]!==undefined) continue; dist[key]=c; if(s===b){ end=key; break; }
+      for(const [n,nl] of adj[s]||[]){ const nk=n+'|'+nl; if(dist[nk]===undefined){ const nc=c+10+(l&&l!==nl?6:0); if(!prev[nk]||prev[nk].c>nc){ prev[nk]={c:nc,from:key}; q.push([nc,n,nl]); } } } }
+    if(!end) return null; const seq=[]; for(let k=end;k;k=prev[k]&&prev[k].from){ const [s,l]=k.split('|'); seq.unshift({s,l}); if(!prev[k]) break; }
+    const legs=[]; for(let i=1;i<seq.length;i++){ const L=seq[i].l, last=legs[legs.length-1]; if(last&&last.line===L) last.stops.push(seq[i].s); else legs.push({line:L,stops:[seq[i-1].s,seq[i].s]}); }
+    return legs; };
+  const LN=k=>(LINES[k]||{n:'MRT',c:'#d42e12'});
+  function carriage(t,line,arrived,stopName,stopCode,sway,d,prog){
+    ctx.save(); ctx.translate(sway,0); ctx.fillStyle='#eef2f4'; ctx.fillRect(-10,0,VW+20,VH);
+    const wx=VW*0.08, ww=VW*0.84, wy=VH*0.34, wh=VH*0.25;
+    if(!arrived){ ctx.fillStyle='#262c33'; ctx.fillRect(wx,wy,ww,wh); d.off=(d.off||0)+(1-ease(prog)*0.6)*6;
+      for(let i=0;i<5;i++){ const x=wx+((i*ww/5-d.off)%ww+ww)%ww; ctx.fillStyle='rgba(255,214,140,.55)'; ctx.fillRect(x,wy+wh*0.45,ww/10,5); } }
+    else { const g=ctx.createLinearGradient(0,wy,0,wy+wh); g.addColorStop(0,'#dfe7ea'); g.addColorStop(1,'#c3ced3'); ctx.fillStyle=g; ctx.fillRect(wx,wy,ww,wh); ctx.fillStyle='#ffd600'; ctx.fillRect(wx,wy+wh-12,ww,6);
+      const sw=Math.min(ww*0.6,420); ctx.fillStyle='#fff'; ctx.fillRect(VW/2-sw/2,wy+wh*0.2,sw,wh*0.45); ctx.fillStyle=line.c; ctx.fillRect(VW/2-sw/2,wy+wh*0.2,16,wh*0.45);
+      ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.font=`800 ${Math.round(wh*0.17)}px Bahnschrift,sans-serif`; ctx.fillStyle='#222'; ctx.fillText(stopName,VW/2+8,wy+wh*0.37);
+      ctx.font=`600 ${Math.round(wh*0.09)}px Bahnschrift,sans-serif`; ctx.fillStyle='#666'; ctx.fillText(stopCode,VW/2+8,wy+wh*0.54); }
+    ctx.strokeStyle='#cfd8dc'; ctx.lineWidth=10; ctx.strokeRect(wx,wy,ww,wh); ctx.fillStyle='#cfd8dc'; ctx.fillRect(VW/2-5,wy,10,wh);
+    ctx.fillStyle=line.c; ctx.fillRect(0,wy+wh+12,VW,10); ctx.fillStyle=shade(line.c,-0.15); ctx.fillRect(0,VH*0.72,VW,VH*0.08); ctx.fillStyle='#cfd8dc'; ctx.fillRect(0,VH*0.8,VW,VH*0.2);
+    d.pax=d.pax||Array.from({length:4},()=>LOOKS()); d.pax.forEach((lk,i)=>{ const x=VW*[0.12,0.3,0.7,0.88][i]; csPerson(x,VH*0.8,VH/160,0,0,false,lk); if(i%2) csEmoji('📱',x+VH*0.035,VH*0.7,20); });
+    ctx.fillStyle='#ffd600'; ctx.fillRect(VW*0.5-4,wy+wh+22,8,VH); csPerson(VW*0.56,VH*0.97,VH/90,0,0,false); ctx.restore(); }
+  function display(top,big,col){ const dx=VW*0.2, dw=VW*0.6, dy=VH*0.05, dh=VH*0.1; ctx.fillStyle='#111'; csRR(dx,dy,dw,dh,10); ctx.fill(); ctx.strokeStyle='#555'; ctx.lineWidth=3; ctx.stroke();
+    ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillStyle=col; ctx.font=`700 ${Math.round(dh*0.24)}px Consolas,monospace`; ctx.fillText(top,VW/2,dy+dh*0.3);
+    ctx.font=`700 ${Math.round(Math.min(dh*0.4,dw/Math.max(8,big.length)*1.6))}px Consolas,monospace`; ctx.fillText(big.toUpperCase(),VW/2,dy+dh*0.68); }
+  // the route line with a dot for every station of this leg
+  function routeBar(stops,line,pos){ const y=VH*0.235, x0=VW*0.14, x1=VW*0.86, n=stops.length, X=i=>x0+(x1-x0)*(n>1?i/(n-1):0.5), tx=X(0)+(X(n-1)-X(0))*(n>1?pos/(n-1):0);
+    ctx.lineCap='round'; ctx.strokeStyle='#b0bec5'; ctx.lineWidth=8; ctx.beginPath(); ctx.moveTo(X(0),y); ctx.lineTo(X(n-1),y); ctx.stroke();
+    ctx.strokeStyle=line.c; ctx.beginPath(); ctx.moveTo(X(0),y); ctx.lineTo(tx,y); ctx.stroke();
+    const fs=Math.max(10,Math.min(15,(x1-x0)/Math.max(1,n-1)/7.5));
+    stops.forEach((s,i)=>{ const x=X(i), passed=pos>=i-0.02, end=i===0||i===n-1, r=end?11:7.5; ctx.fillStyle=passed?line.c:'#fff'; ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.fill(); ctx.strokeStyle='#222'; ctx.lineWidth=end?3:2.5; ctx.stroke();
+      const nxt=Math.ceil(pos-0.02)===i&&!passed; ctx.font=`${end||nxt?800:600} ${fs}px Bahnschrift,sans-serif`; ctx.fillStyle=nxt?line.c:passed&&!end?'#8a949a':'#222'; ctx.textAlign='center'; ctx.textBaseline='middle';
+      ctx.fillText(STATIONS[s].n,x,y+(i%2&&!end&&n>4?-24:26)); });
+    csEmoji('🚆',tx,y-2,26); }
+  function rideLeg(leg,isLast,nextLeg,mins,chain){ const line=LN(leg.line), stops=leg.stops, n=stops.length, dest=stops[n-1], perStop=0.9, RIDE=0.5+perStop*(n-1);
+    playScene('mrt',RIDE+(isLast?1.8:1.5),(t,d)=>{ if(!d.k){ d.k=1; d.onSkip=()=>chain.skip=1; }
+      const pos=Math.min(n-1,Math.max(0,(t-0.4)/perStop)), arrived=t>=RIDE, prog=pos/(n-1||1), seg=pos%1, near=arrived||seg>0.7||seg<0.05;
+      carriage(t,line,arrived,STATIONS[dest].n,STATIONS[dest].code,arrived?0:Math.sin(t*1.6)*1.5,d,prog);
+      const next=stops[Math.min(n-1,Math.floor(pos+0.02)+1)];
+      if(!arrived) display(Math.floor(pos)<n-2?'NEXT STOP':'NEXT STOP · ALIGHT HERE',STATIONS[next].n,'#ff9b2a');
+      else display(isLast?'▶ NOW ARRIVING ◀':'▶ NOW ARRIVING · CHANGE HERE ◀',STATIONS[dest].n,'#3ddc84');
+      routeBar(stops,line,arrived?n-1:pos);
+      ctx.font='700 13px Bahnschrift,sans-serif'; ctx.fillStyle='#fff'; const lb=line.n+' ('+leg.line+')', lw=ctx.measureText(lb).width+20; ctx.fillStyle=line.c; csRR(VW*0.14,VH*0.165,lw,22,11); ctx.fill(); ctx.fillStyle='#fff'; ctx.textAlign='left'; ctx.fillText(lb,VW*0.14+10,VH*0.165+11);
+      csOnce(d,'c1',t>0.1,()=>SFX.chime()); csOnce(d,'c2',arrived,()=>SFX.chime());
+      for(let i=1;i<n-1;i++) csOnce(d,'s'+i,pos>=i,()=>SFX.beep(520));
+      if(t>0.5&&!arrived) csBubble(VW*0.56,VH*0.97-VH/90*40,isLast?'Going to '+STATIONS[dest].n+'!':'Change at '+STATIONS[dest].n+'…',20,c01((t-0.5)*4));
+      if(arrived){ ctx.globalAlpha=ease((t-RIDE)/0.4); csBig(isLast?'Arrived at '+STATIONS[dest].n+(mins?'  ·  '+mins+' min':''):'Transfer to the '+LN(nextLeg.line).n,VW/2,VH*0.88,Math.min(28,VW/30),'#fff'); ctx.globalAlpha=1; }
+    },()=>{ if(chain.skip) return chain.done(); if(!isLast) playTransfer(dest,leg.line,nextLeg.line,chain); else chain.done(); }); }
+  // ---------- transfer: walk through the interchange to the other line ----------
+  window.playTransfer=function(st,fromL,toL,chain){ const A=LN(fromL), B=LN(toL), crowd=Array.from({length:6},()=>LOOKS());
+    playScene('mrt-transfer',4.4,(t,d)=>{ if(!d.k){ d.k=1; d.onSkip=()=>chain.skip=1; }
+      const g=ctx.createLinearGradient(0,0,0,VH); g.addColorStop(0,'#f4f1ea'); g.addColorStop(1,'#dcd6cb'); ctx.fillStyle=g; ctx.fillRect(0,0,VW,VH);
+      for(let i=0;i<VW;i+=90) R(ctx,'rgba(0,0,0,.05)',i,VH*0.7,2,VH*0.3); R(ctx,'#c9c2b5',0,VH*0.7,VW,6);
+      // ceiling signs
+      const sy=VH*0.12, sw=Math.min(VW*0.42,520), sh=VH*0.11;
+      [[VW*0.27,A,fromL,'⬅ Exit / '+A.n],[VW*0.73,B,toL,B.n+' ➡']].forEach(([x,l,code,txt],i)=>{ ctx.fillStyle='#1d2b33'; csRR(x-sw/2,sy,sw,sh,8); ctx.fill(); ctx.fillStyle=l.c; csRR(x-sw/2+10,sy+sh*0.22,46,sh*0.56,8); ctx.fill();
+        ctx.font='800 16px Bahnschrift,sans-serif'; ctx.fillStyle='#fff'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(code,x-sw/2+33,sy+sh/2);
+        ctx.font=`700 ${Math.round(sh*0.26)}px Bahnschrift,sans-serif`; ctx.fillStyle=i?'#ffd166':'#cfd8dc'; ctx.textAlign='left'; ctx.fillText(txt,x-sw/2+66,sy+sh/2); });
+      // big station name
+      csBig(STATIONS[st].n+'  ·  '+STATIONS[st].code,VW/2,VH*0.32,Math.min(34,VW/28),'#fff');
+      // escalator on the right
+      ctx.fillStyle='#9aa6ad'; ctx.beginPath(); ctx.moveTo(VW*0.68,VH*0.7); ctx.lineTo(VW*0.92,VH*0.42); ctx.lineTo(VW*0.98,VH*0.42); ctx.lineTo(VW*0.74,VH*0.7); ctx.fill();
+      ctx.strokeStyle='#5f6b72'; ctx.lineWidth=2; for(let i=0;i<12;i++){ const k=((i/12)+t*0.4)%1; ctx.beginPath(); ctx.moveTo(VW*0.68+k*VW*0.24,VH*0.7-k*VH*0.28); ctx.lineTo(VW*0.74+k*VW*0.24,VH*0.7-k*VH*0.28); ctx.stroke(); }
+      // floor arrows in the new line's colour
+      for(let i=0;i<6;i++){ const x=VW*(0.12+i*0.12)+((t*60)%(VW*0.12)); ctx.fillStyle=B.c; ctx.globalAlpha=0.55; ctx.beginPath(); ctx.moveTo(x,VH*0.86); ctx.lineTo(x+26,VH*0.88); ctx.lineTo(x,VH*0.9); ctx.fill(); ctx.globalAlpha=1; }
+      crowd.forEach((lk,i)=>{ const x=((i*VW/6)+t*(i%2?40:-30)+VW)%VW; csPerson(x,VH*0.8,VH/140,i%2?3:2,t*8+i,true,lk); });
+      // player walks from the left towards the escalator
+      const w=ease(c01(t/3.6)), px=VW*0.08+w*VW*0.6, py=VH*0.95-Math.max(0,(w-0.92)/0.08)*VH*0.06;
+      csPerson(px,py,VH/90,3,t*10,t<3.6);
+      csOnce(d,'ch',t>0.1,()=>SFX.chime()); for(let i=0;i<7;i++) csOnce(d,'f'+i,t>0.3+i*0.45,()=>SFX.nom&&sfxTone(140,0.05,'triangle',0.05));
+      if(t>0.4&&t<3.4) csBubble(px,py-VH/90*40,'Change to the '+B.n+'!',18,c01((t-0.4)*4));
+      ctx.globalAlpha=c01((t-0.2)*3); csBig('🔁 Transfer: '+fromL+' → '+toL,VW/2,VH*0.6,Math.min(26,VW/32),'#fff'); ctx.globalAlpha=1;
+    },()=>{ if(chain.skip) return chain.done(); chain.next(); }); };
+  // ---------- run the whole trip ----------
+  window.playTrain=function(from,to,mins){ const legs=mrtLegs(from,to); if(!legs||!legs.length) return;
+    let i=0; const chain={skip:0,done(){},next(){ i++; go(); }};
+    const go=()=>rideLeg(legs[i],i===legs.length-1,legs[i+1],mins,chain); go(); };
+})();

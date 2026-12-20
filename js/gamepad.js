@@ -105,7 +105,7 @@
       if(el.closest('#hotbar')) return false; const r=el.getBoundingClientRect(); const cs=getComputedStyle(el);
       return r.width>0&&r.height>0&&cs.visibility!=='hidden'&&cs.display!=='none'&&!(el.classList.contains('x')&&root.id!=='title'); });
   }
-  function setSel(el){ if(sel) sel.classList.remove('padfocus'); sel=el; if(sel){ sel.classList.add('padfocus'); try{ sel.scrollIntoView({block:'nearest',inline:'nearest'}); }catch(e){} } }
+  function setSel(el){ document.querySelectorAll('.padfocus').forEach(x=>x.classList.remove('padfocus')); sel=el; if(sel){ sel.classList.add('padfocus'); try{ sel.scrollIntoView({block:'nearest',inline:'nearest'}); }catch(e){} } }
   function ensureSel(root){ if(sel && root.contains(sel) && document.contains(sel)) return; const items=navItems(root);
     // MRT map: start on the station you are standing at; otherwise prefer the main action over tab pills
     const here=root.querySelector('.mrtmap .st.here');
@@ -118,7 +118,7 @@
       const score=along+side*2.5; if(score<bs){ bs=score; best=el; } }
     if(best) setSel(best);
   }
-  function press(el){ if(!el) return; if(typeof el.click==='function' && !(el instanceof SVGElement)) el.click(); else el.dispatchEvent(new MouseEvent('click',{bubbles:true})); sel=null; }
+  function press(el){ if(!el) return; el.classList.remove('padfocus'); if(typeof el.click==='function' && !(el instanceof SVGElement)) el.click(); else el.dispatchEvent(new MouseEvent('click',{bubbles:true})); sel=null; }
   function switchTab(root,dir){ const tabs=[...root.querySelectorAll('.tabs button')]; if(!tabs.length) return; let i=tabs.findIndex(t=>t.classList.contains('on')); i=(i+dir+tabs.length)%tabs.length; press(tabs[i]); }
 
   // ---------- main poll ----------
@@ -182,7 +182,7 @@
   addEventListener('gamepaddisconnected',()=>{ releaseDirs(); try{ toast('🎮 Controller disconnected','bad'); }catch(_){} });
   // Moving the mouse or typing hides the controller highlight
   // Using the mouse or keyboard hides the controller highlight until the controller is used again
-  const usePointer=()=>{ padActive=false; if(sel){ sel.classList.remove('padfocus'); sel=null; } };
+  const usePointer=()=>{ padActive=false; sel=null; document.querySelectorAll('.padfocus').forEach(x=>x.classList.remove('padfocus')); };
   addEventListener('mousemove',usePointer,{passive:true}); addEventListener('mousedown',usePointer,true); addEventListener('keydown',usePointer,true);
   requestAnimationFrame(poll);
 })();

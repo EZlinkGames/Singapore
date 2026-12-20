@@ -266,7 +266,7 @@ function startGame(){
 const sb=$('startBtn'); sb.textContent = hadSave?'Continue your life':'Start your life';
 sb.onclick=null; sb.addEventListener('click',e=>{ e.preventDefault(); e.stopPropagation(); startGame(); });
 // keyboard / controller can start too
-addEventListener('keydown',e=>{ if(!booted && ['Enter',' ','e','E'].includes(e.key)){ e.preventDefault(); e.stopImmediatePropagation(); startGame(); } },true);
+addEventListener('keydown',e=>{ if(!booted && !/INPUT|TEXTAREA/.test((e.target&&e.target.tagName)||'') && ['Enter',' ','e','E'].includes(e.key)){ e.preventDefault(); e.stopImmediatePropagation(); startGame(); } },true);
 function welcome(){
   if(!hadSave) showStory('🇸🇬 Welcome to Singapore',`You just moved into a <b>6 × 6 m rented room</b> at Blk 79C Toa Payoh, unit #08-421.<br><br>💵 You have <b>S$900</b> in cash and S$6.40 on your EZ-Link card.<br>🏠 Rent + utilities: <b>S$${RENT+UTIL} every Monday</b>, paid by GIRO. Your first payment is in 7 days.<br>💼 Find work: the <b>Kopitiam</b> and <b>7-Eleven</b> are right beside your block, and food delivery runs at every hawker centre.<br>🍳 Buy groceries and cook at home, or eat at hawker centres.<br>🚇 Use the MRT to get around the city.<br><br>🎯 Goal: save <b>S$${GOAL.toLocaleString()}</b> for your own BTO flat.<br><br><small>WASD to move · E to interact · Esc to close · Tab for phone · M for map</small>`);
   else toast('💾 Welcome back! '+dateStr()+' '+clockStr(),'ok'); };
