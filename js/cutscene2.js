@@ -199,3 +199,155 @@
     let i=0; const chain={skip:0,done(){},next(){ i++; go(); }};
     const go=()=>rideLeg(legs[i],i===legs.length-1,legs[i+1],mins,chain); go(); };
 })();
+
+// ===== WORK cutscenes: one themed scene per job, clock fast-forwards, pay ticks up =====
+(function(){
+  const ease=csEase, c01=v=>v<0?0:v>1?1:v, E=(e,x,y,s,r)=>csEmoji(e,x,y,s,r||0);
+  const bg=(a,b)=>{ const g=ctx.createLinearGradient(0,0,0,VH); g.addColorStop(0,a); g.addColorStop(1,b); ctx.fillStyle=g; ctx.fillRect(0,0,VW,VH); };
+  const counter=(c,top=VH*0.68)=>{ R(ctx,shade(c,-0.25),0,top,VW,10); R(ctx,c,0,top+10,VW,VH-top); };
+  const pl=(x,y,s,anim,mv)=>csPerson(x,y,s,0,anim,mv);
+  // each scene draws the workplace; returns the speech lines for that job
+  const SC={
+    kopi:{say:['Kopi O kosong, one!','Teh tarik coming up!','Kopi peng, less sweet?'],draw(t,cx,py,s){ bg('#7a4a2a','#c88a55'); for(let i=0;i<6;i++) R(ctx,'#5a3519',i*VW/6+10,VH*0.1,VW/6-20,VH*0.25);
+      pl(cx,py,s,0,false); counter('#e9dfcc'); const k=Math.sin(t*5)*0.5+0.5, hy=VH*0.42-k*VH*0.12;
+      E('☕',cx-VH*0.12,hy,VH*0.08); E('🥛',cx+VH*0.12,VH*0.62,VH*0.08); ctx.strokeStyle='rgba(205,150,90,.9)'; ctx.lineWidth=6; ctx.beginPath(); ctx.moveTo(cx-VH*0.1,hy+VH*0.03); ctx.quadraticCurveTo(cx,hy+VH*0.1,cx+VH*0.1,VH*0.6); ctx.stroke();
+      for(let i=0;i<4;i++) E('🍞',VW*(0.15+i*0.23),VH*0.75,VH*0.05); }},
+    cashier:{say:['Welcome to 7-Eleven!','Do you need a bag?','Tap your card here, thanks!'],sfx:(t,d)=>{ for(let i=0;i<12;i++) csOnce(d,'b'+i,t>0.6+i*0.3,()=>SFX.beep(1200)); },draw(t,cx,py,s){ bg('#f7f7f4','#e7e7e2');
+      R(ctx,'#f58220',0,VH*0.08,VW,10); R(ctx,'#008163',0,VH*0.08+10,VW,10); R(ctx,'#ee2526',0,VH*0.08+20,VW,10);
+      for(let r=0;r<3;r++) for(let i=0;i<10;i++) E(['🥤','🍙','🍫','🧃','🍜','🥪'][(i+r)%6],VW*(0.06+i*0.1),VH*(0.22+r*0.09),VH*0.045);
+      pl(cx,py,s,0,false); counter('#cfd8dc'); R(ctx,'#2a2a2a',0,VH*0.72,VW,VH*0.06);
+      for(let i=0;i<6;i++){ const x=((t*220+i*VW/5)%(VW+120))-60; E(['🍙','🥤','🍫','🧃','🥪','🍜'][i],x,VH*0.71,VH*0.06); }
+      R(ctx,'#222',cx-30,VH*0.64,60,22); if(Math.floor(t*3.3)%2) R(ctx,'rgba(255,0,0,.8)',cx-40,VH*0.71,80,3); }},
+    hawker:{say:['Char kway teow, extra chilli!','Number 23, your food ready!','Wok hei very important ah!'],sfx:(t,d)=>csOnce(d,'sz',true,()=>SFX.sizzle()),draw(t,cx,py,s){ bg('#e9dfcf','#d4c6ae');
+      for(let i=0;i<8;i++) R(ctx,'rgba(255,255,255,.4)',i*VW/8,0,2,VH*0.6); pl(cx,py,s,0,false); counter('#9e9e9e');
+      for(let i=0;i<9;i++){ ctx.fillStyle=`rgba(255,${120+i*12},40,.85)`; ctx.beginPath(); ctx.arc(cx-VH*0.1+i*VH*0.025,VH*0.66+Math.sin(t*20+i)*4,8,0,7); ctx.fill(); }
+      ctx.save(); ctx.translate(cx,VH*0.6); ctx.rotate(Math.sin(t*7)*0.12); ctx.fillStyle='#2b2b2b'; ctx.beginPath(); ctx.ellipse(0,0,VH*0.14,VH*0.05,0,0,Math.PI); ctx.fill(); R(ctx,'#5d4037',VH*0.13,-6,VH*0.12,8); ctx.restore();
+      const h=Math.abs(Math.sin(t*7))*VH*0.12; E('🍜',cx,VH*0.56-h,VH*0.07,t*4); for(let i=0;i<4;i++){ const k=(t*0.9+i/4)%1; ctx.fillStyle=`rgba(255,255,255,${0.5*(1-k)})`; ctx.beginPath(); ctx.arc(cx+(i-2)*24,VH*0.5-k*VH*0.3,12+k*20,0,7); ctx.fill(); } }},
+    satay:{say:['Satay! Chicken, beef, mutton!','Ten sticks, peanut sauce extra!','Wah, the smoke very shiok!'],draw(t,cx,py,s){ bg('#1b1f3d','#3a3360');
+      for(let i=0;i<10;i++){ R(ctx,'#ffd98a',VW*(0.05+i*0.1),VH*0.08,6,6); } pl(cx,py,s,0,false); counter('#3b3b3b',VH*0.66);
+      R(ctx,'#111',cx-VH*0.28,VH*0.63,VH*0.56,VH*0.05); for(let i=0;i<14;i++){ ctx.fillStyle=`rgba(255,${80+(i%3)*50},20,.9)`; ctx.fillRect(cx-VH*0.27+i*VH*0.04,VH*0.66,VH*0.03,6); }
+      for(let i=0;i<7;i++) E('🍢',cx-VH*0.24+i*VH*0.08,VH*0.6,VH*0.06,Math.sin(t*3+i)*0.3);
+      for(let i=0;i<6;i++){ const k=(t*0.7+i/6)%1; ctx.fillStyle=`rgba(200,200,210,${0.45*(1-k)})`; ctx.beginPath(); ctx.arc(cx+(i-3)*30+Math.sin(t+i)*20,VH*0.55-k*VH*0.4,15+k*30,0,7); ctx.fill(); }
+      E('🪭',cx+VH*0.2,VH*0.45,VH*0.08,Math.sin(t*12)*0.5); }},
+    garden:{say:['These orchids look happy today!','Watering the Supertrees…','Shh, the plants are growing.'],draw(t,cx,py,s){ bg('#9fe0c4','#e6f7ec');
+      [[0.12,300],[0.3,330],[0.75,20],[0.9,190]].forEach(([f,hue])=>{ const x=VW*f; ctx.fillStyle=`hsl(${hue},45%,35%)`; ctx.beginPath(); ctx.moveTo(x-10,VH*0.7); ctx.lineTo(x-4,VH*0.35); ctx.lineTo(x-60,VH*0.12); ctx.lineTo(x+60,VH*0.12); ctx.lineTo(x+4,VH*0.35); ctx.lineTo(x+10,VH*0.7); ctx.fill(); });
+      R(ctx,'#6d4c41',0,VH*0.7,VW,VH*0.3); pl(cx,py,s,0,false);
+      for(let i=0;i<5;i++){ const g=c01((t-0.5-i*0.7)/0.8); E(g<1?'🌱':'🌸',VW*(0.2+i*0.15),VH*0.78-g*12,VH*(0.05+g*0.03)); }
+      const wx=VW*(0.2+((t*0.7)%1)*0.6); E('🚿',wx,VH*0.6,VH*0.07); for(let i=0;i<5;i++) E('💧',wx+(i-2)*8,VH*0.66+((t*3+i/5)%1)*VH*0.1,14); }},
+    hotel:{say:['Fresh towels for room 4012!','Housekeeping!','Making a towel swan…'],draw(t,cx,py,s){ bg('#f1e9df','#e3d6c4'); R(ctx,'#fff',VW*0.6,VH*0.1,VW*0.3,VH*0.3); R(ctx,'#8fd3f4',VW*0.6+6,VH*0.1+6,VW*0.3-12,VH*0.3-12);
+      pl(cx,py,s,0,false); const bx=VW*0.15, by=VH*0.6, bw=VW*0.7; R(ctx,'#6b4b2e',bx-10,by-30,20,VH*0.35); R(ctx,'#f6f4ee',bx,by,bw,VH*0.25);
+      const k=ease(c01(t/3.5)); ctx.fillStyle='#e8d8f0'; ctx.beginPath(); ctx.moveTo(bx,by+VH*0.05); for(let x=0;x<=bw;x+=20) ctx.lineTo(bx+x,by+VH*0.05+Math.sin(x/30+t*3)*(1-k)*18); ctx.lineTo(bx+bw,by+VH*0.25); ctx.lineTo(bx,by+VH*0.25); ctx.fill();
+      R(ctx,'#fff',bx+20,by+6,bw*0.25,VH*0.04); R(ctx,'#fff',bx+bw*0.7,by+6,bw*0.25,VH*0.04); if(t>3.6) E('🦢',VW/2,by+VH*0.08,VH*0.1); }},
+    office:{say:['Replying to emails…','Meeting at 3pm, can?','Saving the spreadsheet…'],sfx:(t,d)=>{ for(let i=0;i<20;i++) csOnce(d,'k'+i,t>0.4+i*0.17,()=>sfxTone(1800+Math.random()*400,0.02,'square',0.02)); },draw(t,cx,py,s){ bg('#cfe3ef','#eef4f7');
+      for(let i=0;i<8;i++){ const h=VH*(0.15+(i*37%5)*0.04); R(ctx,'#9fb6c4',VW*(0.05+i*0.12),VH*0.45-h,VW*0.08,h); } R(ctx,'#fff',0,VH*0.45,VW,4);
+      pl(cx,py,s,t*30,false); counter('#8d6e63',VH*0.7); R(ctx,'#222',cx-VH*0.2,VH*0.42,VH*0.4,VH*0.25); R(ctx,'#e8f3ff',cx-VH*0.19,VH*0.43,VH*0.38,VH*0.22);
+      for(let i=0;i<6;i++){ const h=(0.3+0.7*Math.abs(Math.sin(t*0.8+i)))*VH*0.15; R(ctx,['#1a73e8','#34a853','#fbbc05','#ea4335'][i%4],cx-VH*0.16+i*VH*0.055,VH*0.63-h,VH*0.04,h); }
+      E('☕',cx+VH*0.32,VH*0.66,VH*0.06); E('⌨️',cx,VH*0.74,VH*0.07); }},
+    guide:{say:['This painting is by Georgette Chen.','Please follow my flag!','The old Supreme Court, built 1939.'],draw(t,cx,py,s,d){ bg('#efe9dd','#e0d6c4');
+      ['#c0392b','#2980b9','#27ae60'].forEach((c,i)=>{ const x=VW*(0.2+i*0.3); R(ctx,'#b8860b',x-VH*0.12,VH*0.12,VH*0.24,VH*0.2); R(ctx,c,x-VH*0.1,VH*0.14,VH*0.2,VH*0.16); E(['🌺','🏞️','🌅'][i],x,VH*0.22,VH*0.08); });
+      R(ctx,'#cbbd9f',0,VH*0.72,VW,VH*0.28); d.tour=d.tour||Array.from({length:5},()=>LOOKS());
+      d.tour.forEach((lk,i)=>csPerson(VW*(0.1+i*0.08)+Math.sin(t+i)*6,VH*0.9,VH/110,3,t*4,false,lk));
+      pl(cx+VW*0.15,py,s,0,false); E('🚩',cx+VW*0.15+VH*0.06,py-VH*0.38,VH*0.07,Math.sin(t*3)*0.2); }},
+    events:{say:['Testing, testing, one two three!','Lights up, stage left!','Concert starts in one hour!'],draw(t,cx,py,s){ bg('#0d0f1f','#24204a');
+      for(let i=0;i<5;i++){ const a=Math.sin(t*1.5+i)*0.6; ctx.fillStyle=`hsla(${i*70+t*40},90%,60%,.25)`; ctx.beginPath(); ctx.moveTo(VW*(0.1+i*0.2),0); ctx.lineTo(VW*(0.1+i*0.2)+Math.sin(a)*VW*0.3-60,VH*0.7); ctx.lineTo(VW*(0.1+i*0.2)+Math.sin(a)*VW*0.3+60,VH*0.7); ctx.fill(); }
+      R(ctx,'#333',0,VH*0.65,VW,VH*0.06); R(ctx,'#111',VW*0.05,VH*0.4,VH*0.14,VH*0.25); R(ctx,'#111',VW*0.95-VH*0.14,VH*0.4,VH*0.14,VH*0.25);
+      pl(cx,py,s,t*8,false); E('📦',cx+VH*0.08,py-VH*0.22,VH*0.09); for(let i=0;i<14;i++) E('🙌',VW*(0.04+i*0.07),VH*0.95+Math.sin(t*5+i)*6,VH*0.05); }},
+    jewelretail:{say:['Welcome, can I help you?','Restocking the plushies!','Enjoy the Rain Vortex!'],draw(t,cx,py,s){ bg('#bfe6f0','#e9f7ef');
+      for(let i=0;i<VW;i+=10) R(ctx,`rgba(255,255,255,${0.2+0.2*Math.sin(i+t*6)})`,VW*0.75+Math.sin(i)*30,0,2,VH*0.6); ctx.fillStyle='#43a047'; for(let i=0;i<12;i++){ ctx.beginPath(); ctx.arc(i*VW/11,VH*0.12,40,0,7); ctx.fill(); }
+      R(ctx,'#fff',VW*0.05,VH*0.3,VW*0.5,VH*0.35); for(let r=0;r<2;r++) for(let i=0;i<5;i++){ const on=t>0.6+(r*5+i)*0.3; if(on) E(['🧸','🎁','🧳','🕶️','🛍️'][i],VW*(0.1+i*0.09),VH*(0.4+r*0.15),VH*0.06); }
+      pl(cx+VW*0.12,py,s,0,false); counter('#d7ccc8',VH*0.78); }},
+    airport:{say:['Left a bit… stop!','SQ638 to Tokyo, parking now!','Chocks in, all clear!'],draw(t,cx,py,s){ bg('#9fd3ee','#e6f4fb'); R(ctx,'#5f6b72',0,VH*0.6,VW,VH*0.4); for(let i=0;i<8;i++) R(ctx,'#ffd600',i*VW/7,VH*0.8,VW/14,8);
+      const px=VW*0.65-ease(c01(t/3.5))*VW*0.15; ctx.fillStyle='#f5f6f7'; ctx.beginPath(); ctx.ellipse(px,VH*0.45,VW*0.3,VH*0.1,0,0,7); ctx.fill(); ctx.fillStyle='#1b2b5b'; ctx.fillRect(px-VW*0.3,VH*0.48,VW*0.6,VH*0.03);
+      for(let i=0;i<12;i++) R(ctx,'#2b4a78',px-VW*0.22+i*VW*0.035,VH*0.42,10,8); ctx.fillStyle='#1b2b5b'; ctx.beginPath(); ctx.arc(px-VW*0.29,VH*0.44,VH*0.03,0,7); ctx.fill();
+      pl(VW*0.2,py,s,0,false); const a=Math.sin(t*6)*0.9; [-1,1].forEach(sd=>{ ctx.save(); ctx.translate(VW*0.2+sd*s*7,py-s*18); ctx.rotate(sd*(0.9+a*0.5)); R(ctx,'#ff6d00',-3,-s*16,6,s*16); ctx.restore(); }); }},
+  };
+  SC.resort={...SC.hotel,say:['Pool towels, anyone?','Welcome to Sentosa!','Sunscreen is by the bar!']}; SC.plq={...SC.office,say:['Running the data model…','The chart looks good!','Presenting at 4pm…']};
+  window.playWork=function(jid,net){ const j=JOBS[jid], sc=SC[jid]||SC.office;
+    playScene('work',5.6,(t,d)=>{ const cx=VW/2, py=VH*0.92, s=VH/95, p=c01(t/4.4);
+      sc.draw(t,cx,py,s,d); if(sc.sfx) sc.sfx(t,d);
+      const line=sc.say[Math.min(sc.say.length-1,Math.floor(t/1.5))]; if(t>0.3&&t<4.4) csBubble(sc===SC.guide?cx+VW*0.15:sc===SC.airport?VW*0.2:sc===SC.jewelretail?cx+VW*0.12:cx,py-s*42,line,19,c01((t-0.3)*4));
+      // header: job + fast clock
+      ctx.fillStyle='rgba(20,17,15,.72)'; csRR(VW*0.03,VH*0.085,Math.min(VW*0.94,560),56,12); ctx.fill();
+      const m=j.start*60+p*j.len*60, ang=(m%60)/60*Math.PI*2, hr=(m/60%12)/12*Math.PI*2, kx=VW*0.03+30, ky=VH*0.085+28;
+      ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(kx,ky,20,0,7); ctx.fill(); ctx.strokeStyle='#222'; ctx.lineWidth=2.5; ctx.beginPath(); ctx.moveTo(kx,ky); ctx.lineTo(kx+Math.sin(hr)*10,ky-Math.cos(hr)*10); ctx.moveTo(kx,ky); ctx.lineTo(kx+Math.sin(ang)*16,ky-Math.cos(ang)*16); ctx.stroke();
+      ctx.textAlign='left'; ctx.textBaseline='middle'; ctx.fillStyle='#ffd166'; ctx.font='800 17px Bahnschrift,sans-serif'; ctx.fillText(j.n,kx+30,ky-9);
+      ctx.fillStyle='#fff'; ctx.font='600 14px Bahnschrift,sans-serif'; ctx.fillText(`${j.at} · ${clockStr(m)}  (${clockStr(j.start*60)} → ${clockStr((j.start+j.len)*60)})`,kx+30,ky+11);
+      // pay counter
+      const pay=net*ease(p); csBig('💵 +'+money(pay),VW-110,VH*0.13+28,24,'#b8f5c8');
+      if(t>4.4){ csOnce(d,'j',true,()=>SFX.jingle()); csSparkles(cx,VH*0.42,VH*0.22,t,12); csBig('Shift complete!',cx,VH*0.4,Math.min(VH*0.09,VW/14),'#ffd166',Math.sin(t*4)*0.04); csBig('Take-home pay '+money(net),cx,VH*0.5,24,'#fff'); }
+    }); };
+  const _wk=window.work; window.work=safe(function(jid){ const hj=S.jobs[jid], n0=hj?hj.shifts:0, m0=S.money; _wk(jid); if(S.jobs[jid]&&S.jobs[jid].shifts>n0) playWork(jid,S.money-m0); });
+})();
+
+// ===== Singapore Airlines: fly from Changi to holiday destinations =====
+(function(){
+  const ease=csEase, c01=v=>v<0?0:v>1?1:v;
+  // [id, city, flag, landmark, flight no., hours, trip days, economy return + hotel (SGD), mood, greeting, sky colours]
+  const DEST=[['kul','Kuala Lumpur','🇲🇾','🏙️','SQ106',1.1,2,189,25,'Selamat datang!',['#7cc6f2','#fde3b0']],['bkk','Bangkok','🇹🇭','🛕','SQ708',2.4,3,329,35,'Sawasdee kha!',['#f7b267','#fde2b8']],
+    ['dps','Bali','🇮🇩','🏝️','SQ938',2.7,3,389,45,'Selamat datang di Bali!',['#5ec8e6','#fff1c1']],['hkg','Hong Kong','🇭🇰','🌃','SQ890',3.9,3,529,35,'Welcome to Hong Kong!',['#2b2f63','#ff9e7a']],
+    ['icn','Seoul','🇰🇷','🏯','SQ608',6.3,4,869,55,'Hwanyeong-hamnida!',['#9bc7ef','#f3e1f0']],['hnd','Tokyo','🇯🇵','🗼','SQ638',6.7,4,989,60,'Yōkoso!',['#a8d8f0','#ffd6e0']],
+    ['syd','Sydney','🇦🇺','🌉','SQ221',7.8,5,1149,60,"G'day, mate!",['#53b3ea','#e8f6ff']],['ams','Amsterdam','🇳🇱','🌷','SQ324',13.4,6,1559,75,'Welkom in Amsterdam!',['#8fb8de','#f4e7c6']],
+    ['lhr','London','🇬🇧','🎡','SQ322',14.1,6,1689,75,'Cheers, welcome to London!',['#a3b5c7','#e8e3d8']],['ewr','New York','🇺🇸','🗽','SQ22',18.8,7,2190,85,'Welcome to New York!',['#6fb1e6','#ffe3c2']]];
+  const BIZ=3.2; DEST.forEach(([id,city])=>{ ITEMS['souv_'+id]={n:city+' souvenir snacks',i:'🎁',eat:{h:6,e:2,m:10}}; });
+  window.openFlights=function(){ const st=(S.passport||[]).map(id=>(DEST.find(d=>d[0]===id)||[])[2]).join(' ');
+    openPanel('✈️ Singapore Airlines · Changi',`<p class="muted">Holiday packages: return flight plus hotel. Time passes while you are away, and your rent is still taken every Monday, so leave enough money in the bank.</p>
+      ${st?`<p><b>Passport stamps:</b> <span style="font-size:20px">${st}</span></p>`:''}`+
+      DEST.map(([id,city,flag,lm,no,h,days,p,mood])=>`<div class="row"><span class="ico">${flag}</span><span class="grow"><b>${city}</b> ${lm}<small>${no} · ${h<2?Math.round(h*60)+' min':Math.round(h*10)/10+' h'} flight · ${days} days away · +${mood} mood</small></span>
+        <button class="btn sm" onclick="buyFlight('${id}',0)">Economy ${money(p)}</button><button class="btn sm ghost" onclick="buyFlight('${id}',1)">Business ${money(Math.round(p*BIZ))}</button></div>`).join(''),'wide');
+  };
+  window.buyFlight=safe(function(id,biz){ const D=DEST.find(d=>d[0]===id); if(!D) return; const [,city,flag,lm,no,h,days,p,mood]=D, price=biz?Math.round(p*BIZ):p;
+    if(S.driving&&window.exitCar) exitCar(true); if(!pay(price)) return; closePanel();
+    playFlight(D,biz,()=>{ advance(days*1440,{sleep:true,indoor:true}); if(S.over) return; S.hunger=72; S.energy=biz?92:80; boost(0,0,mood+(biz?15:0));
+      (S.passport=S.passport||[]).includes(id)||S.passport.push(id); ITEMS['souv_'+id]={n:city+' souvenir snacks',i:'🎁',eat:{h:6,e:2,m:10}}; addInv('souv_'+id,3);
+      const t=buildings.find(b=>b.kind==='terminal'); if(t){ S.scene='city'; S.px=(t.door.x+0.5)*T; S.py=(t.door.y+0.9)*T; }
+      toast(`🛬 Back in Singapore after ${days} days in ${city} ${flag}. Mood +${mood+(biz?15:0)}. You brought 3 souvenir snacks!`,'ok'); saveGame(); }); });
+  function plane(x,y,s,rot){ ctx.save(); ctx.translate(x,y); ctx.rotate(rot); ctx.scale(s,s);
+    ctx.fillStyle='#b0b8bf'; ctx.beginPath(); ctx.moveTo(-10,2); ctx.lineTo(30,30); ctx.lineTo(44,30); ctx.lineTo(18,2); ctx.fill();                 // wing
+    ctx.fillStyle='#f7f8f9'; ctx.beginPath(); ctx.ellipse(0,0,90,13,0,0,7); ctx.fill();                                                                // fuselage
+    ctx.fillStyle='#1b2b5b'; ctx.fillRect(-88,4,170,4);                                                                                               // navy cheat line
+    ctx.fillStyle='#1b2b5b'; ctx.beginPath(); ctx.moveTo(-70,-8); ctx.lineTo(-92,-46); ctx.lineTo(-76,-46); ctx.lineTo(-48,-8); ctx.fill();             // tail fin
+    ctx.fillStyle='#f5b324'; ctx.beginPath(); ctx.moveTo(-78,-20); ctx.lineTo(-86,-40); ctx.lineTo(-80,-40); ctx.lineTo(-66,-18); ctx.fill();            // gold tail stripe
+    ctx.fillStyle='#2b4a78'; for(let i=0;i<14;i++) ctx.fillRect(-50+i*9,-5,4,4); ctx.fillStyle='#1b2b5b'; ctx.beginPath(); ctx.ellipse(80,-2,8,6,0,0,7); ctx.fill();
+    ctx.font='700 7px Bahnschrift,sans-serif'; ctx.fillStyle='#1b2b5b'; ctx.textAlign='center'; ctx.fillText('SINGAPORE AIRLINES',10,-6); ctx.fillStyle='#9aa'; ctx.fillRect(12,10,22,8); ctx.restore(); }
+  window.playFlight=function(D,biz,end){ const [id,city,flag,lm,no,h,days,,mood,hello,sky]=D;
+    playScene('flight',10,(t,d)=>{
+      if(t<2){ // check-in hall at Changi
+        const g=ctx.createLinearGradient(0,0,0,VH); g.addColorStop(0,'#efe9f3'); g.addColorStop(1,'#d9cfe2'); ctx.fillStyle=g; ctx.fillRect(0,0,VW,VH); R(ctx,'#5a2d82',0,VH*0.75,VW,VH*0.25);
+        R(ctx,'#1b2b5b',VW*0.1,VH*0.3,VW*0.8,VH*0.12); ctx.font='800 22px Bahnschrift,sans-serif'; ctx.fillStyle='#f5b324'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('SINGAPORE AIRLINES · CHECK-IN ROW 5',VW/2,VH*0.36);
+        R(ctx,'#111',VW*0.25,VH*0.08,VW*0.5,VH*0.16); ctx.font='700 '+Math.round(VH*0.035)+'px Consolas,monospace'; ctx.fillStyle='#ffd166'; ctx.fillText(`${no}  ${city.toUpperCase()}`,VW/2,VH*0.13); ctx.fillStyle=(t*2|0)%2?'#3ddc84':'#1a7f4a'; ctx.fillText('GATE A12 · BOARDING',VW/2,VH*0.19);
+        R(ctx,'#e8e2d6',0,VH*0.5,VW,VH*0.25); csPerson(VW*0.15+t*VW*0.3,VH*0.9,VH/95,3,t*9,true); csEmoji('🧳',VW*0.15+t*VW*0.3+VH*0.07,VH*0.86,VH*0.07);
+        csBubble(VW*0.15+t*VW*0.3,VH*0.9-VH/95*40,biz?'Business class, nice!':'Holiday time!',19,c01(t*4));
+      } else if(t<4.6){ // take-off
+        const k=(t-2)/2.6, g=ctx.createLinearGradient(0,0,0,VH); g.addColorStop(0,'#5ab4ec'); g.addColorStop(1,'#d9f0ff'); ctx.fillStyle=g; ctx.fillRect(0,0,VW,VH);
+        ctx.fillStyle='rgba(60,80,100,.55)'; [[0.1,0.2],[0.18,0.32],[0.25,0.26],[0.62,0.36],[0.7,0.28],[0.78,0.4]].forEach(([x,hh])=>ctx.fillRect(VW*x-((k*VW*0.6)%VW),VH*(0.7-hh),VW*0.06,VH*hh));
+        R(ctx,'#4d5359',0,VH*0.7,VW,VH*0.3); for(let i=0;i<10;i++) R(ctx,'#fff',((i*VW/8)-k*VW*1.5%(VW/8)*8+VW*2)%(VW+100)-50,VH*0.8,VW/16,6);
+        const lift=Math.max(0,k-0.35)/0.65, px=VW*0.2+k*VW*0.55, py=VH*0.68-lift*lift*VH*0.55; plane(px,py,VH/260,-lift*0.28); csOnce(d,'to',true,()=>SFX.whoosh());
+        csBig('Take-off from Changi ✈️',VW/2,VH*0.12,Math.min(30,VW/26),'#fff');
+      } else if(t<6.8){ // cruising above the clouds
+        const k=(t-4.6)/2.2; ctx.fillStyle='#4ba3e3'; ctx.fillRect(0,0,VW,VH); for(let i=0;i<12;i++){ const x=((i*180-t*120)%(VW+300)+VW+300)%(VW+300)-150; ctx.fillStyle='rgba(255,255,255,.9)'; ctx.beginPath(); ctx.ellipse(x,VH*(0.6+(i%3)*0.12),120,32,0,0,7); ctx.fill(); }
+        plane(VW*0.5,VH*0.42+Math.sin(t*2)*6,VH/240,0);
+        const x0=VW*0.15, x1=VW*0.85, y=VH*0.16; ctx.strokeStyle='#fff'; ctx.lineWidth=5; ctx.setLineDash([10,10]); ctx.beginPath(); ctx.moveTo(x0,y); ctx.quadraticCurveTo(VW/2,y-60,x1,y); ctx.stroke(); ctx.setLineDash([]);
+        const q=ease(k), bx=(1-q)*(1-q)*x0+2*(1-q)*q*VW/2+q*q*x1, by=(1-q)*(1-q)*y+2*(1-q)*q*(y-60)+q*q*y; csEmoji('✈️',bx,by,28); csBig('SIN',x0,y+26,18,'#fff'); csBig(id.toUpperCase(),x1,y+26,18,'#fff');
+        csBig(`${no} · ${Math.round(h*10)/10} h · ${biz?'Business':'Economy'} class`,VW/2,VH*0.88,20,'#fff'); if(k>0.3) csEmoji(biz?'🥂':'🍱',VW*0.82,VH*0.7,VH*0.08);
+      } else { // arrival
+        const g=ctx.createLinearGradient(0,0,0,VH); g.addColorStop(0,sky[0]); g.addColorStop(1,sky[1]); ctx.fillStyle=g; ctx.fillRect(0,0,VW,VH);
+        const a=ease((t-6.8)/0.6); csEmoji(lm,VW/2,VH*0.42,VH*0.34*a); csEmoji(flag,VW*0.15,VH*0.2,VH*0.12*a); csPerson(VW*0.72,VH*0.95,VH/85,0,0,false); csEmoji('🕶️',VW*0.72,VH*0.95-VH/85*25,VH*0.035);
+        csBubble(VW*0.72,VH*0.95-VH/85*40,hello,20,c01((t-7)*4)); csBig('Welcome to '+city+'!',VW/2,VH*0.1,Math.min(40,VW/20),'#fff');
+        if(t>=7.8&&!d.shot){ d.shot=1; try{ const c=document.createElement('canvas'); c.width=240; c.height=180; c.getContext('2d').drawImage(cv,0,VH*0.05*DPR,VW*DPR,VH*0.85*DPR,0,0,240,180);
+            const al=getAlbum(); al.unshift({img:c.toDataURL('image/jpeg',0.72),cap:city+' '+flag,date:dateStr()}); localStorage.setItem('sg_album',JSON.stringify(al.slice(0,30))); }catch(e){} SFX.shutter(); }
+        if(t>7.8&&t<8.2){ ctx.fillStyle=`rgba(255,255,255,${1-(t-7.8)/0.4})`; ctx.fillRect(0,0,VW,VH); }
+        if(t>8.3){ csSparkles(VW/2,VH*0.42,VH*0.25,t,12); csBig(`${days} days of holiday · +${mood} mood · postcard saved 📷`,VW/2,VH*0.86,Math.min(22,VW/38),'#fff'); csOnce(d,'j',true,()=>SFX.jingle()); }
+      }
+    },end); };
+  const _os=window.openSight; window.openSight=safe(function(b){ _os(b); if(b.kind==='terminal') $('pbody').insertAdjacentHTML('afterbegin',`<button class="btn" style="margin:0 0 10px" onclick="openFlights()">✈️ Buy a Singapore Airlines ticket</button>`); });
+})();
+
+// ===== map zoom option (Esc menu, or press Z) =====
+(function(){
+  const ZL=[1,1.35,1.7], ZN=['Normal','Big','Bigger']; let lvl=0; try{ lvl=Math.min(2,Math.max(0,+localStorage.getItem('sg_zoom')||0)); }catch(e){}
+  const apply=()=>{ ZOOM=Math.max(1.4,Math.min(2.6,VH/(T*15)))*ZL[lvl]; };
+  addEventListener('resize',apply); apply();
+  window.cycleZoom=()=>{ lvl=(lvl+1)%3; try{ localStorage.setItem('sg_zoom',lvl); }catch(e){} apply(); toast('🔍 Map zoom: '+ZN[lvl],'ok'); };
+  if(window.openPause){ const _op=window.openPause; window.openPause=function(){ _op(); const b=$('pbody'); if(b) b.insertAdjacentHTML('beforeend',`<button class="btn ghost" onclick="cycleZoom();openPause()">🔍 Map zoom: ${ZN[lvl]}</button>`); }; }
+  const _ok=window.onKey; window.onKey=function(e){ if((e.key||'').toLowerCase()==='z' && S.started && !panelOpen && !storyOpen && !(window.csActive&&csActive())){ cycleZoom(); return; } return _ok(e); };
+})();

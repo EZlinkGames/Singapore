@@ -118,7 +118,7 @@
     if(!uiOpen()){ let p=null; const it=nearbyInteraction();
       if(S.scene==='city'&&S.driving) p='Park and get out';
       else if(S.scene==='city' && !it && canDrive() && roadNear()) p='Get in your car';
-      else if(it&&it.type==='furn'&&(it.f.act==='tv'||it.f.act==='shower')) p=it.f.act==='tv'?'Sofa & TV':'Shower';
+      else if(it&&it.type==='furn'&&['tv','shower','storage'].includes(it.f.act)) p={tv:'Sofa & TV',shower:'Shower',storage:'Storage chest'}[it.f.act];
       if(p){ $('prompt').style.display='flex'; put('promptTxt',p); } }
     const ct= canDrive()? `🚗 ${carInfo().n}${S.rental&&rentalLeft()>0?` · ${Math.floor(rentalLeft())} min`:''} · ${S.driving?'driving':'E/F at a road'}`:'';
     if(chip.textContent!==ct) chip.textContent=ct; chip.style.display=ct?'block':'none'; };

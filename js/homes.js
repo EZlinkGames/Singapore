@@ -19,6 +19,35 @@
         F('rug',4,2,5,3,null,1),F('table',5,3,3,1,'eat'),F('wardrobe',0,7,1,2,'wardrobe'),F('shelf',1,8),F('sofa',7,6,4,1,'tv'),F('rug',7,7,4,1,null,1),F('tvstand',7,8,4,1),F('shower',11,3,1,2,'shower'),F('plant',11,8),F('plant',4,8)]},
   ];
   const MOVERS=180;
+  // ---------- storage chest (10 of the same item per slot; bigger homes have more slots) ----------
+  [[5,3],[7,2],[9,1],[11,1]].forEach(([x,y],i)=>HOMES[i].furn.push(F('chest',x,y,1,1,'storage')));
+  const HOME_SLOTS=[50,70,100,140], STACK=10; if(!Array.isArray(S.storage)) S.storage=[]; let moveAll=false;
+  const slotsNow=()=>HOME_SLOTS[S.home]||50;
+  Object.defineProperty(window,'STORAGE_SLOTS',{get:slotsNow});
+  // older saves allowed 30 per slot: split those into stacks of 10
+  (function(){ const out=[]; for(const s of S.storage){ let n=s.n; while(n>0){ out.push({id:s.id,n:Math.min(STACK,n)}); n-=STACK; } } S.storage=out; })();
+  const SLOTS_LABEL=()=>slotsNow();
+  const used=()=>S.storage.length;
+  function storeOne(id){ let s=S.storage.find(x=>x.id===id&&x.n<STACK); if(!s){ if(used()>=slotsNow()){ toast(`📦 Your storage is full (${slotsNow()} slots). A bigger home has more room!`,'bad'); return false; } s={id,n:0}; S.storage.push(s); } s.n++; addInv(id,-1); return true; }
+  window.storeItem=safe(function(id){ let n=moveAll?(S.inv[id]||0):1; while(n-->0&&S.inv[id]>0) if(!storeOne(id)) break; SFX&&SFX.pop&&SFX.pop(); openStorage(); });
+  window.takeItem=safe(function(i){ const s=S.storage[i]; if(!s) return; const n=moveAll?s.n:1; s.n-=n; addInv(s.id,n); if(s.n<=0) S.storage.splice(i,1); SFX&&SFX.pop&&SFX.pop(); openStorage(); });
+  window.storeAllOf=safe(function(kind){ for(const id of Object.keys(S.inv)){ const it=ITEMS[id]; if(!it) continue; const isFood=!!it.eat; if(kind==='food'&&!isFood) continue; if(kind==='ingr'&&isFood) continue; while(S.inv[id]>0) if(!storeOne(id)) return openStorage(); } openStorage(); });
+  window.storageToggle=()=>{ moveAll=!moveAll; openStorage(); };
+  window.openStorage=function(){ const it=id=>ITEMS[id]||{n:id,i:'❔'}, SLOTS=Math.max(slotsNow(),used());
+    const bag=Object.entries(S.inv).filter(([id,n])=>n>0&&ITEMS[id]).map(([id,n])=>`<button class="stslot" title="${it(id).n}" onclick="storeItem('${id}')">${it(id).i}<b>${n}</b></button>`).join('');
+    let grid=''; for(let i=0;i<SLOTS;i++){ const s=S.storage[i]; grid+= s?`<button class="stslot" title="${it(s.id).n}" onclick="takeItem(${i})">${it(s.id).i}<b>${s.n}</b></button>`:'<span class="stslot empty"></span>'; }
+    openPanel('📦 Storage',`<p class="muted">Click an item to move it. Your bag is on the left and your storage is on the right. Each slot holds up to ${STACK} of the same item.</p>
+      <div class="stbar"><button class="btn sm ${moveAll?'':'ghost'}" onclick="storageToggle()">Move: ${moveAll?'whole stack':'one at a time'}</button>
+        <button class="btn sm ghost" onclick="storeAllOf('ingr')">Store all ingredients</button><button class="btn sm ghost" onclick="storeAllOf('food')">Store all food</button><span class="muted">${used()} / ${slotsNow()} slots used · holds ${slotsNow()*STACK} items${S.home<HOMES.length-1?` · a bigger home gives ${HOME_SLOTS[S.home+1]} slots`:''}</span></div>
+      <div class="stwrap"><div><h3 class="sec">🎒 Bag</h3><div class="stgrid bag">${bag||'<p class="muted">Your bag is empty.</p>'}</div></div>
+        <div><h3 class="sec">📦 Storage</h3><div class="stgrid">${grid}</div></div></div>`,'wide');
+  };
+  const stcss=document.createElement('style'); stcss.textContent=`.stwrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:16px}
+    .stgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:6px;background:#f3ead6;border:2px solid #2a2622;border-radius:12px;padding:8px}.stgrid.bag{background:#e7f2ee}
+    .stslot{position:relative;aspect-ratio:1;border:2px solid #b9a882;border-radius:10px;background:#fffaf0;font-size:22px;display:grid;place-items:center;cursor:pointer;padding:0}
+    .stslot:hover{background:#fff1c2;border-color:#d9a521;transform:translateY(-1px)} .stslot b{position:absolute;right:3px;bottom:1px;font:700 11px Bahnschrift,sans-serif}
+    .stslot.empty{background:rgba(255,255,255,.35);border-style:dashed;cursor:default}
+    .stbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0 10px} @media(max-width:700px){.stwrap{grid-template-columns:1fr}}`; document.head.appendChild(stcss);
   if(!(S.home>=0&&S.home<HOMES.length)) S.home=0; if(!isFinite(S.paidAtHome)) S.paidAtHome=0;
   const L=()=>HOMES[S.home]||HOMES[0];
   window.carWeekly=()=> (S.cars&&S.cars.length||0)*85;
@@ -37,7 +66,7 @@
     const ok=canUpgrade();
     h+=`<p class="${ok?'muted':'bad'}">${ok?'✅ Your rent is fully paid. You can upgrade.':`🔒 To upgrade, pay at least one full week of rent here with no arrears. Weeks paid here: ${S.paidAtHome||0}${S.debt>0?` · arrears ${money(S.debt)}`:''}.`}</p>`;
     HOMES.forEach((t,i)=>{ if(i<=S.home) return; const cost=t.dep+MOVERS;
-      h+=`<div class="row"><span class="grow"><b>${t.n}</b> · ${t.W} × ${t.H} m<small>${t.perks}<br>Rent S$${t.rent} + utilities S$${t.util} per week · move-in: deposit S$${t.dep} + movers S$${MOVERS}</small></span><b>${money(cost)}</b>${ok?`<button class="btn sm" onclick="upgradeHome(${i})">Move in</button>`:''}</div>`; });
+      h+=`<div class="row"><span class="grow"><b>${t.n}</b> · ${t.W} × ${t.H} m<small>${t.perks} 📦 Storage: ${HOME_SLOTS[i]} slots (${HOME_SLOTS[i]*STACK} items).<br>Rent S$${t.rent} + utilities S$${t.util} per week · move-in: deposit S$${t.dep} + movers S$${MOVERS}</small></span><b>${money(cost)}</b>${ok?`<button class="btn sm" onclick="upgradeHome(${i})">Move in</button>`:''}</div>`; });
     if(S.home===HOMES.length-1) h+='<p class="muted">🏆 You already live in the biggest flat type. Next step: your own BTO flat!</p>';
     return h; }
   window.upgradeHome=safe(function(i){ const t=HOMES[i]; if(!t||i<=S.home||!canUpgrade()) return; if(!pay(t.dep+MOVERS)) return;
@@ -64,6 +93,7 @@
   window.enterHome=function(){ if(S.driving&&window.exitCar) exitCar(true); S.scene='home'; S.px=2.5*T; S.py=(L().H-0.4)*T; S.dir=1; fade(); };
   const _fa=window.furnAction;
   window.furnAction=safe(function(a){
+    if(a==='storage') return openStorage();
     if(a==='tv') return openPanel('📺 Sofa & TV',`<p class="muted">Put your feet up. Tonight on TV: a local drama, the football, or a cooking show.</p><button class="btn" onclick="watchTV(60)">Watch 1 hour (+12 mood)</button> <button class="btn ghost" onclick="watchTV(30)">Quick 30 min (+6)</button>`);
     if(a==='shower'){ advance(15,{indoor:true}); boost(0,4,7); toast('🚿 Cold shower in the heat. Shiok! Mood +7','ok'); return; }
     return _fa(a); });
@@ -81,6 +111,8 @@
     else { R(ctx,(i+j)%2?'#f1eee9':'#e6e2db',x,y,T,T); R(ctx,'rgba(150,140,130,.15)',x+((i*13)%T),y,1,T); } }
   function drawF(f){ const x=f.x*T,y=f.y*T,w=f.w*T,h=f.h*T;
     switch(f.id){
+      case 'chest': R(ctx,'rgba(0,0,0,.18)',x+3,y+T-6,T-4,5); R(ctx,'#8d5a2b',x+3,y+4,T-6,T-8); R(ctx,'#a66b35',x+3,y-6,T-6,12); R(ctx,'#6d4220',x+3,y+5,T-6,2);
+        R(ctx,'#d4af37',x+3,y-6,3,T-2); R(ctx,'#d4af37',x+T-6,y-6,3,T-2); R(ctx,'#d4af37',x+T/2-3,y+2,6,7); R(ctx,'#2a2622',x+T/2-1,y+5,2,2); break;
       case 'bed': R(ctx,'#6b4b2e',x+1,y-6,T-2,2*T+4); R(ctx,'#f3f1ea',x+3,y,T-6,2*T-4); R(ctx,'#7fa7c9',x+3,y+T*0.6,T-6,T*1.3); R(ctx,'#fff',x+5,y+2,T-10,9); break;
       case 'bigbed': R(ctx,'#5d3f24',x+1,y-8,w-2,h+6); R(ctx,'#f6f4ee',x+3,y,w-6,h-4); R(ctx,'#c9a0dc',x+3,y+T*0.6,w-6,h-T*0.7); R(ctx,'#fff',x+5,y+2,w/2-7,9); R(ctx,'#fff',x+w/2+2,y+2,w/2-7,9); break;
       case 'desk': R(ctx,'#a77b4f',x+2,y-8,T-4,T); R(ctx,'#333',x+8,y-6,16,11); R(ctx,'#7fd3ff',x+9,y-5,14,8); break;
