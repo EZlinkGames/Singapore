@@ -83,7 +83,11 @@ canvas#game{display:block;image-rendering:auto}
 .ezcard b{font-family:Bahnschrift,sans-serif;letter-spacing:.05em;display:block;font-size:12px}.ezcard span{font:700 22px Bahnschrift,sans-serif}
 .topup{display:flex;gap:6px;align-items:center;font-size:13px}
 .mrtmap{width:100%;height:auto;border:2px solid var(--ink);border-radius:10px;display:block}
-.panel.mrt .sheet{width:min(1240px,97vw);max-height:95vh}
+.panel.mrt .sheet{width:min(1240px,97vw);max-height:97vh}
+.panel.mrt #pbody{overflow:hidden;padding-bottom:12px}
+.panel.mrt .mrtmap{height:calc(97vh - 215px);width:100%;background:#f7f4ec}
+.panel.mrt .ezcard{padding:6px 12px;margin-bottom:6px}
+.mrtmap text.lncode{font:800 12px Bahnschrift,sans-serif;fill:#fff}.mrtmap text.lnname{font:600 15px Bahnschrift,sans-serif;fill:#222}
 .mrtmap text.nm{font:700 17px Bahnschrift,sans-serif;fill:#222}.mrtmap text.fare{font:400 13px Bahnschrift,sans-serif;fill:#555}
 .mrtmap .st{cursor:pointer}.mrtmap .st:hover circle{fill:#ffd166}.mrtmap .st:hover text.nm{fill:#c8102e}.mrtmap .st.here circle{fill:#c8102e}
 .legend{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px;margin-top:8px}

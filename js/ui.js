@@ -205,9 +205,15 @@ function openMRT(code){
       `<circle cx="${p[0]}" cy="${p[1]}" r="${here?13:10}" fill="#fff" stroke="#222" stroke-width="3.5"/>`+
       `<text class="nm" x="${tx}" y="${ny}" text-anchor="${anc}" paint-order="stroke" stroke="#f7f4ec" stroke-width="5">${STATIONS[c].n}</text>`+
       `<text class="fare" x="${tx}" y="${fy}" text-anchor="${anc}" paint-order="stroke" stroke="#f7f4ec" stroke-width="4">${STATIONS[c].code} · ${fare}</text></g>`; }
-  svg+='</svg>';
+  // line names: a code badge on every line + a legend box with the full names
+  const ents=Object.entries(LINES).filter(([k])=>k!=='CE');
+  ents.forEach(([k,l])=>{ const n=l.st.length, i=Math.max(0,Math.floor((n-1)/2)), a=pos(l.st[i]), b=pos(l.st[Math.min(n-1,i+1)]), mx=(a[0]+b[0])/2, my=(a[1]+b[1])/2;
+    svg+=`<g pointer-events="none"><rect x="${mx-19}" y="${my-11}" width="38" height="22" rx="6" fill="${l.c}" stroke="#fff" stroke-width="2.5"/><text x="${mx}" y="${my+5}" text-anchor="middle" class="lncode">${k}</text></g>`; });
+  const lx=660, ly=650; svg+=`<g pointer-events="none"><rect x="${lx}" y="${ly}" width="610" height="${44+Math.ceil(ents.length/2)*34}" rx="12" fill="#fff" stroke="#2a2622" stroke-width="2"/><text x="${lx+16}" y="${ly+24}" class="nm">MRT lines</text>`;
+  ents.forEach(([k,l],i)=>{ const x=lx+16+(i%2)*296, y=ly+38+Math.floor(i/2)*34; svg+=`<rect x="${x}" y="${y}" width="40" height="22" rx="6" fill="${l.c}"/><text x="${x+20}" y="${y+16}" text-anchor="middle" class="lncode">${k}</text><text x="${x+50}" y="${y+16}" class="lnname">${l.n}</text>`; });
+  svg+='</g></svg>';
   const legend=Object.entries(LINES).map(([k,l])=>`<span class="ln" style="background:${l.c}">${k}</span>${l.n}`).join(' ');
-  openPanel(`🚇 ${STATIONS[code].n} <small>${STATIONS[code].code}</small>`,`<div class="ezcard"><div><b>EZ-Link</b><span>${money(S.ez)}</span></div><div class="topup">Top up: ${[10,20,50].map(v=>`<button class="btn sm" onclick="topUp(${v},'${code}')">+S$${v}</button>`).join('')}</div></div>${svg}<div class="legend">${legend}</div><p class="muted">Click a station to tap in and ride. Fares are distance-based and charged to your card.</p>`,'wide mrt');
+  openPanel(`🚇 ${STATIONS[code].n} <small>${STATIONS[code].code}</small>`,`<div class="ezcard"><div><b>EZ-Link</b><span>${money(S.ez)}</span></div><div class="topup">Top up: ${[10,20,50].map(v=>`<button class="btn sm" onclick="topUp(${v},'${code}')">+S$${v}</button>`).join('')}</div></div>${svg}<p class="muted" style="margin:4px 0 0">Click a station to tap in and ride. Fares are distance-based.</p>`,'wide mrt');
 }
 function topUp(v,code){ if(!pay(v)) return; S.ez+=v; toast(`💳 EZ-Link topped up +S$${v}`,'ok'); openMRT(code); }
 function rideMRT(from,to){ const r=mrtRoute(from,to); if(!r) return; const f=fareFor(r); if(S.ez<f){ toast('🚫 Insufficient value on your EZ-Link. Please top up.','bad'); return; }

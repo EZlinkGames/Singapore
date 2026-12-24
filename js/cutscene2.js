@@ -116,14 +116,24 @@
 (function(){
   const ease=csEase, c01=v=>v<0?0:v>1?1:v;
   // full route as legs: [{line:'NS', stops:['TPY','ORC','DBG']}, {line:'NE', stops:['DBG','CNT']}]
-  window.mrtLegs=function(a,b){ const adj={}; for(const [k,l] of Object.entries(LINES)) for(let i=0;i<l.st.length-1;i++){ const x=l.st[i],y=l.st[i+1]; (adj[x]=adj[x]||[]).push([y,k]); (adj[y]=adj[y]||[]).push([x,k]); }
+  const SP={}, spos=s=>{ if(!SP[s]){ const b=buildings.find(x=>x.code===s); SP[s]=b?[b.door.x,b.door.y]:[0,0]; } return SP[s]; };
+  const sdist=(x,y)=>{ const p=spos(x), q=spos(y); return Math.hypot(p[0]-q[0],p[1]-q[1]); };
+  window.mrtLegs=function(a,b){ if(a===b) return [];
+    // 1) if one line serves both stations, always ride it directly (no needless transfers)
+    let best=null; for(const [k,l] of Object.entries(LINES)){ const i=l.st.indexOf(a), j=l.st.indexOf(b); if(i<0||j<0) continue;
+      const stops=i<j?l.st.slice(i,j+1):l.st.slice(j,i+1).reverse(); let d=0; for(let n=1;n<stops.length;n++) d+=sdist(stops[n-1],stops[n]); if(!best||d<best.d) best={d,leg:{line:k,stops}}; }
+    if(best) return [best.leg];
+    // 2) otherwise: shortest real distance; every transfer costs extra, like walking between platforms
+    const adj={}; for(const [k,l] of Object.entries(LINES)) for(let i=0;i<l.st.length-1;i++){ const x=l.st[i],y=l.st[i+1]; (adj[x]=adj[x]||[]).push([y,k]); (adj[y]=adj[y]||[]).push([x,k]); }
     const dist={}, prev={}, q=[[0,a,'']]; let end=null, it=0;
     while(q.length&&it++<6000){ let bi=0; for(let i=1;i<q.length;i++) if(q[i][0]<q[bi][0]) bi=i; const [c,s,l]=q.splice(bi,1)[0], key=s+'|'+l;
       if(dist[key]!==undefined) continue; dist[key]=c; if(s===b){ end=key; break; }
-      for(const [n,nl] of adj[s]||[]){ const nk=n+'|'+nl; if(dist[nk]===undefined){ const nc=c+10+(l&&l!==nl?6:0); if(!prev[nk]||prev[nk].c>nc){ prev[nk]={c:nc,from:key}; q.push([nc,n,nl]); } } } }
+      for(const [n,nl] of adj[s]||[]){ const nk=n+'|'+nl; if(dist[nk]===undefined){ const nc=c+sdist(s,n)+(l&&l!==nl?45:0); if(!prev[nk]||prev[nk].c>nc){ prev[nk]={c:nc,from:key}; q.push([nc,n,nl]); } } } }
     if(!end) return null; const seq=[]; for(let k=end;k;k=prev[k]&&prev[k].from){ const [s,l]=k.split('|'); seq.unshift({s,l}); if(!prev[k]) break; }
     const legs=[]; for(let i=1;i<seq.length;i++){ const L=seq[i].l, last=legs[legs.length-1]; if(last&&last.line===L) last.stops.push(seq[i].s); else legs.push({line:L,stops:[seq[i-1].s,seq[i].s]}); }
     return legs; };
+  // fares, travel time and the cutscene now all use the same route
+  window.mrtRoute=function(a,b){ if(a===b) return {hops:0,transfers:0}; const L=mrtLegs(a,b); if(!L||!L.length) return null; return {hops:L.reduce((s,l)=>s+l.stops.length-1,0),transfers:L.length-1}; };
   const LN=k=>(LINES[k]||{n:'MRT',c:'#d42e12'});
   function carriage(t,line,arrived,stopName,stopCode,sway,d,prog){
     ctx.save(); ctx.translate(sway,0); ctx.fillStyle='#eef2f4'; ctx.fillRect(-10,0,VW+20,VH);
@@ -160,7 +170,7 @@
       const pos=Math.min(n-1,Math.max(0,(t-0.4)/perStop)), arrived=t>=RIDE, prog=pos/(n-1||1), seg=pos%1, near=arrived||seg>0.7||seg<0.05;
       carriage(t,line,arrived,STATIONS[dest].n,STATIONS[dest].code,arrived?0:Math.sin(t*1.6)*1.5,d,prog);
       const next=stops[Math.min(n-1,Math.floor(pos+0.02)+1)];
-      if(!arrived) display(Math.floor(pos)<n-2?'NEXT STOP':'NEXT STOP · ALIGHT HERE',STATIONS[next].n,'#ff9b2a');
+      if(!arrived) display('NEXT STOP',STATIONS[next].n,'#ff9b2a');
       else display(isLast?'▶ NOW ARRIVING ◀':'▶ NOW ARRIVING · CHANGE HERE ◀',STATIONS[dest].n,'#3ddc84');
       routeBar(stops,line,leg.line,arrived?n-1:pos);
       ctx.font='700 13px Bahnschrift,sans-serif'; ctx.fillStyle='#fff'; const lb=line.n+' ('+leg.line+')', lw=ctx.measureText(lb).width+20; ctx.fillStyle=line.c; csRR(VW*0.14,VH*0.165,lw,22,11); ctx.fill(); ctx.fillStyle='#fff'; ctx.textAlign='left'; ctx.fillText(lb,VW*0.14+10,VH*0.165+11);
